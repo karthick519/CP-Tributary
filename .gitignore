@@ -1,0 +1,44 @@
+# ---- dependencies ----
+node_modules/
+npm-debug.log*
+yarn-error.log*
+.pnpm-debug.log*
+
+# ---- secrets and local config ----
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.pfx
+*.p12
+secrets/
+!/**/*.example
+
+# ---- build output ----
+dist/
+build/
+coverage/
+*.tsbuildinfo
+
+# ---- generated ----
+*.srcmap.json
+.thumbnail.jpg
+screenshots/
+push-to-repo/
+
+# ---- editor and OS ----
+.vscode/
+.idea/
+*.swp
+.DS_Store
+Thumbs.db
+
+# ---- logs and databases ----
+*.log
+*.dump
+*.sql.gz
+
+# ---- design handoff bundles (reference only, not source) ----
+design_handoff_*/
+Stratus Landing.html

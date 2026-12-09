@@ -1,0 +1,809 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tributary · Changepond Cloud Operations</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css?v=16">
+<link rel="stylesheet" href="tributary.css?v=16">
+<link rel="stylesheet" href="tributary-admin.css?v=16">
+<link rel="stylesheet" href="tributary-inventory.css?v=16">
+<link rel="stylesheet" href="tributary-ops.css?v=16">
+<link rel="stylesheet" href="tributary-connect.css?v=16">
+<link rel="stylesheet" href="tributary-db.css?v=16">
+</head>
+<body>
+<!-- ========== LOGIN ========== -->
+<div class="login" id="login" data-screen-label="00 Login">
+  <div class="lg-brand">
+    <div class="lg-top">
+      <img src="assets/changepond-logo.png" alt="Changepond" class="logo-inv">
+      <span class="sep"></span>
+      <span style="display:flex;align-items:center;gap:8px;font-weight:600"><svg width="20" height="20" viewBox="0 0 22 22" fill="none"><path d="M3 4c3 0 5 3 8 7M11 3v8M19 4c-3 0-5 3-8 7" stroke="var(--tx2)" stroke-width="1.6" stroke-linecap="round"/><ellipse cx="11" cy="16" rx="7" ry="3.2" fill="var(--acc)"/></svg>Tributary</span>
+      <span class="env">Internal</span>
+    </div>
+    <div class="lg-hero">
+      <h1>Three clouds flow in. <em>One clear pond.</em></h1>
+      <p>Changepond's cloud cost and operations portal for Azure, AWS and GCP spend, utilization and savings in one place.</p>
+      <div class="lg-flow">
+        <svg width="200" height="120" viewBox="0 0 220 140" fill="none" aria-hidden="true">
+          <path d="M20 14c40 0 60 40 86 80" stroke="var(--az)" stroke-width="3" stroke-linecap="round" stroke-dasharray="6 8"><animate attributeName="stroke-dashoffset" from="28" to="0" dur="1.2s" repeatCount="indefinite"/></path>
+          <path d="M110 6v88" stroke="var(--aws)" stroke-width="3" stroke-linecap="round" stroke-dasharray="6 8"><animate attributeName="stroke-dashoffset" from="28" to="0" dur="1.2s" repeatCount="indefinite"/></path>
+          <path d="M200 14c-40 0-60 40-86 80" stroke="var(--gcp)" stroke-width="3" stroke-linecap="round" stroke-dasharray="6 8"><animate attributeName="stroke-dashoffset" from="28" to="0" dur="1.2s" repeatCount="indefinite"/></path>
+          <ellipse cx="110" cy="112" rx="70" ry="20" fill="var(--acc)"/>
+        </svg>
+        <div class="lg-stats"><div><b>46</b>accounts &amp; subs</div><div><b>6</b>active projects</div><div><b>Hourly</b>refresh</div></div>
+      </div>
+    </div>
+    <div class="lg-foot"><span>Cloud Center of Excellence</span><span>Authorized Changepond personnel only</span></div>
+  </div>
+
+  <div class="lg-form">
+    <div class="lg-card">
+      <img src="assets/changepond-logo.png" alt="Changepond" class="cp-logo">
+
+      <!-- step 1 -->
+      <div class="lg-step on" data-s="1">
+        <h2>Sign in to Tributary</h2>
+        <div class="sub">Use your Changepond Microsoft account.</div>
+        <button class="sso" id="ssoBtn"><span class="ms"><i style="background:#f25022"></i><i style="background:#7fba00"></i><i style="background:#00a4ef"></i><i style="background:#ffb900"></i></span>Continue with Microsoft</button>
+        <div class="or">or use email</div>
+        <form id="lgForm" novalidate>
+          <div class="lf" id="fEmail"><label for="lgEmail">Work email</label><div class="inp"><input id="lgEmail" type="email" placeholder="name at changepond.com" data-ph-mail="name" autocomplete="username"></div><span class="msg"></span></div>
+          <div class="lf" id="fPass"><label for="lgPass">Password <a href="#" id="forgot">Forgot?</a></label><div class="inp"><input id="lgPass" type="password" placeholder="••••••••" autocomplete="current-password"><button type="button" class="eye" id="eye">Show</button></div><span class="msg"></span></div>
+          <div class="lrow"><label><input type="checkbox" id="lgRemember" checked> Keep me signed in</label></div>
+          <button class="lbtn" id="lgSubmit" type="submit">Sign in</button>
+        </form>
+        <div class="lhint">Demo: any <code>&#64;changepond.com</code> email and a password of 6+ characters. Verification code <code>246810</code>.
+          Sign in as <code>arun.kumar</code> or <code>vikram.nair</code> for Admin, <code>priya.raman</code> for Approver, or <code>karthik.rajan</code> for Viewer to see the difference.</div>
+      </div>
+
+      <!-- step 2: MFA -->
+      <div class="lg-step" data-s="2">
+        <h2>Verify it's you</h2>
+        <div class="sub">Enter the 6-digit code from Microsoft Authenticator.</div>
+        <div class="who"><span class="av" id="whoAv">AK</span><span id="whoEmail">—</span><button id="notMe">Not you?</button></div>
+        <div class="otp" id="otp">
+          <input inputmode="numeric" maxlength="1"><input inputmode="numeric" maxlength="1"><input inputmode="numeric" maxlength="1"><input inputmode="numeric" maxlength="1"><input inputmode="numeric" maxlength="1"><input inputmode="numeric" maxlength="1">
+        </div>
+        <div class="lf" id="otpMsg"><span class="msg"></span></div>
+        <button class="lbtn" id="otpBtn">Verify</button>
+        <a href="#" class="back" id="resend">Resend code</a>
+      </div>
+
+      <!-- step 3: success -->
+      <div class="lg-step" data-s="3">
+        <div class="lg-done">
+          <div class="ok"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#0a0c0f" stroke-width="2.5"><path d="M5 12.5l4.5 4.5L19 7"/></svg></div>
+          <h2 id="welcome">Welcome back</h2>
+          <p>Loading your cloud overview…</p>
+          <div class="bar"><i></i></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="app">
+
+  <header class="topbar">
+    <div class="brand">
+      <img src="assets/changepond-logo.png" alt="Changepond" class="cp-img">
+      <span class="sep"></span>
+      <a href="#overview" class="app-name">
+        <svg width="22" height="22" viewBox="0 0 22 22" fill="none"><path d="M3 4c3 0 5 3 8 7M11 3v8M19 4c-3 0-5 3-8 7" stroke="var(--tx2)" stroke-width="1.6" stroke-linecap="round"/><ellipse cx="11" cy="16" rx="7" ry="3.2" fill="var(--acc)"/></svg>
+        Tributary
+      </a>
+      <span class="env">Internal</span>
+    </div>
+    <div class="rt">
+      <span class="sync"><i></i>Last sync 06:00 IST</span>
+      <div class="um" id="um">
+        <button id="umBtn"><span id="umName">Arun Kumar</span><span class="avatar" id="umAv">AK</span></button>
+        <div class="menu">
+          <div class="hd"><b id="umMName">Arun Kumar</b><small id="umMail"></small><br><span class="st ok role" id="umRole">Admin</span></div>
+          <a href="#users" data-admin-only>User management</a>
+          <a href="#connections" data-admin-only>Cloud connections</a>
+          <button class="so" id="signOut">Sign out</button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <aside class="side">
+    <div class="grp">Operate</div>
+    <a href="#overview" data-v="overview"><svg class="ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><rect x="2" y="2" width="5" height="5" rx="1"/><rect x="9" y="2" width="5" height="5" rx="1"/><rect x="2" y="9" width="5" height="5" rx="1"/><rect x="9" y="9" width="5" height="5" rx="1"/></svg>Overview</a>
+    <a href="#ops" data-v="ops"><svg class="ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M1.5 8h3l2-4.5 3 9 2-4.5h3"/></svg>Service health<span class="cnt" id="navOpsCnt" style="color:var(--bad)"></span></a>
+    <a href="#recommendations" data-v="recommendations"><svg class="ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M3 8.5l3 3 7-7"/></svg>Recommendations<span class="cnt" id="navRecCnt">8</span></a>
+    <a href="#inventory" data-v="inventory"><svg class="ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><rect x="2" y="2.5" width="12" height="3.5" rx="1"/><rect x="2" y="10" width="12" height="3.5" rx="1"/><path d="M4.5 4.25h.01M4.5 11.75h.01M8 6v4"/></svg>Cloud inventory<span class="cnt" id="navInvTag" style="color:var(--bad)"></span></a>
+    <a href="#reports" data-v="reports"><svg class="ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M4 2h6l3 3v9H4z"/><path d="M6.5 11V9M8.5 11V7M10.5 11V8.5"/></svg>Reports</a>
+    <div class="grp" data-admin-only>Admin</div>
+    <a href="#users" data-v="users" data-admin-only><svg class="ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><circle cx="6" cy="5.5" r="2.5"/><path d="M1.5 13.5c.5-2.5 2.3-3.8 4.5-3.8s4 1.3 4.5 3.8"/><path d="M11 3.2a2.4 2.4 0 010 4.6M12.5 9.9c1.1.5 1.8 1.6 2 3.6"/></svg>User management<span class="cnt" id="navInvCnt" style="color:var(--warn)"></span></a>
+    <a href="#connections" data-v="connections" data-admin-only><svg class="ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M6 10l4-4M5 7L3.5 8.5a2.5 2.5 0 003.5 3.5L8.5 10.5M11 9l1.5-1.5A2.5 2.5 0 009 4L7.5 5.5"/></svg>Cloud connections</a>
+    <a href="#about" data-v="about"><svg class="ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><circle cx="8" cy="8" r="6"/><path d="M8 7v4M8 5v.01"/></svg>About Tributary</a>
+    <div class="foot"><b>Changepond Technologies</b><br>Cloud Center of Excellence<br>Internal use only</div>
+  </aside>
+
+  <main>
+    <!-- ========== SERVICE HEALTH ========== -->
+    <section data-view="ops" data-screen-label="02 Service health" hidden>
+      <div class="page-h">
+        <div><h1>Service health</h1><p>Compute, Kubernetes, databases, storage, AI and app services in one view: utilization, SLOs, capacity and the actions an SRE should take next.</p></div>
+        <div class="tools">
+          <div class="seg" id="opsRange"><button data-r="7">7d</button><button data-r="14" class="on">14d</button><button data-r="30">30d</button></div>
+          <div class="seg" id="opsProv"><button data-p="all" class="on">All</button><button data-p="az"><span class="dot az"></span>Azure</button><button data-p="aws"><span class="dot aws"></span>AWS</button><button data-p="gcp"><span class="dot gcp"></span>GCP</button></div>
+        </div>
+      </div>
+
+      <div class="um-kpis" id="opsKpis"></div>
+
+      <div class="cat-strip" id="catStrip"></div>
+
+      <div class="ops-grid">
+        <div class="op s8">
+          <h4><span>Fleet utilization</span><small id="utSub">14 days · hourly average</small></h4>
+          <div class="ut-chart" id="utChart"><svg id="utSvg"></svg><div class="ut-tip" id="utTip"></div></div>
+          <div class="ut-foot" id="utFoot"></div>
+          <div class="ut-leg" id="utLeg" style="margin-top:12px"></div>
+        </div>
+
+        <div class="op s4">
+          <h4><span>Capacity headroom</span><small>projected 30d</small></h4>
+          <div class="hd-key"><span><i style="background:var(--acc)"></i>now</span><span><i style="background:rgba(255,255,255,.28)"></i>projected</span><span><i style="background:var(--tx2)"></i>80% line</span></div>
+          <div class="hd" id="hd"></div>
+          <div class="hd-note" id="hdNote" style="margin-top:12px"></div>
+        </div>
+
+        <div class="op s8">
+          <h4><span>Services</span><small id="suSub">all categories · click a row for signals</small></h4>
+          <div class="su-wrap">
+            <table class="su"><thead><tr>
+              <th>Service</th><th style="width:34px">Cloud</th><th>Category</th><th>Load</th><th>Error budget</th><th class="num">Status</th>
+            </tr></thead><tbody id="suBody"></tbody></table>
+          </div>
+          <div id="suDetail"></div>
+        </div>
+
+        <div class="op s4">
+          <h4><span>Proactive actions</span><small id="paSub">ranked by impact</small></h4>
+          <div class="pa" id="pa"></div>
+        </div>
+
+        <div class="op s6">
+          <h4><span id="sigTitle">Signals</span><small id="sigSub">select a category</small></h4>
+          <div class="sig-grid" id="sig"></div>
+          <div id="sigNote" class="ops-note" style="margin-top:12px"></div>
+        </div>
+
+        <div class="op s6">
+          <h4><span>Reliability &amp; delivery</span><small id="relSub">30-day window</small></h4>
+          <div class="rel" id="rel"></div>
+        </div>
+
+        <div class="op s12">
+          <h4><span>What changed</span><small>last 24 hours</small></h4>
+          <div class="ev ev-h" id="ev"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========== OVERVIEW ========== -->
+    <section data-view="overview" data-screen-label="01 Overview">
+      <div class="page-h">
+        <div><h1>Cloud cost overview</h1><p>Spend, utilization and savings across every Changepond subscription, account and project on Azure, AWS and GCP.</p></div>
+        <div class="tools">
+          <div class="seg" id="provSeg">
+            <button data-p="all" class="on">All clouds</button>
+            <button data-p="az"><span class="dot az"></span>Azure</button>
+            <button data-p="aws"><span class="dot aws"></span>AWS</button>
+            <button data-p="gcp"><span class="dot gcp"></span>GCP</button>
+          </div>
+          <div class="range-wrap">
+            <div class="seg" id="rangeSeg"><button data-r="30" class="on">30d</button><button data-r="60">60d</button><button data-r="90">90d</button><button data-r="custom"><svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2" y="3" width="12" height="11" rx="1.5"/><path d="M2 6.5h12M5.5 1.5v3M10.5 1.5v3"/></svg><span id="customLbl">Custom</span></button></div>
+            <div class="range-pop" id="rangePop" role="dialog" aria-label="Custom date range">
+              <div class="rp-presets" id="rpPresets">
+                <button data-p="mtd">Month to date</button><button data-p="lm">Last month</button><button data-p="qtd">Quarter to date</button><button data-p="180">Last 180 days</button>
+              </div>
+              <div class="rp-dates">
+                <label>From<input type="date" id="rpFrom"></label>
+                <span class="mono" style="color:var(--tx3);padding-top:22px">→</span>
+                <label>To<input type="date" id="rpTo"></label>
+              </div>
+              <div class="rp-msg" id="rpMsg"></div>
+              <div class="rp-acts"><button class="btn ghost" id="rpCancel">Cancel</button><button class="btn pri" id="rpApply">Apply range</button></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="dash">
+        <div class="dash-body">
+          <div class="cell kpi"><div class="lbl" id="kSpendLbl">Spend · period</div><div class="val" id="kSpend">—</div><div class="sub"><span class="delta up" id="kSpendD">—</span>vs prior period</div></div>
+          <div class="cell kpi"><div class="lbl">Forecast · month end</div><div class="val" id="kFc">—</div><div class="sub">Budget <span class="mono" id="kBud">—</span></div><div class="meter"><i id="kBudM"></i></div></div>
+          <div class="cell kpi"><div class="lbl">Avg. utilization</div><div class="val" id="kUtil">—</div><div class="sub">compute, weighted by cost</div></div>
+          <div class="cell kpi hl"><div class="lbl">Savings open · /mo</div><div class="val" id="kSave">—</div><div class="sub"><span id="kSaveS">—</span></div></div>
+
+          <div class="cell chart-cell">
+            <h4><span>Daily spend by provider</span><div class="legend" id="legend"></div></h4>
+            <div class="chart" id="chart"><svg id="chartSvg"></svg><div class="tip" id="tip"></div></div>
+          </div>
+          <div class="cell svc-cell">
+            <h4><span>Top services</span><small id="svcSub">period total</small></h4>
+            <div class="svc" id="svc"></div>
+          </div>
+
+          <div class="cell anomaly" id="anomaly">
+            <span class="pill">Anomaly</span>
+            <span><b>BigQuery</b> in <span class="mono">cp-analytics-prod</span> spent <b class="mono" style="color:var(--bad)">+312%</b> above baseline on Nov 9. Project: Insight Analytics · Owner: Meera Subramanian.</span>
+            <a href="#" class="x" onclick="event.preventDefault();toast('Ticket <b>CLOUD-2291</b> raised to Meera Subramanian')">Raise ticket</a>
+          </div>
+
+          <div class="cell w8">
+            <h4><span>Budget burn · November</span><small id="burnSub">cumulative vs budget</small></h4>
+            <div class="chart sm" id="burn"><svg id="burnSvg"></svg></div>
+            <div class="burn-foot" id="burnFoot"></div>
+          </div>
+          <div class="cell w4">
+            <h4><span>Commitment coverage</span><small>RI · SP · CUD</small></h4>
+            <div class="cov" id="cov"></div>
+          </div>
+
+          <div class="cell w6">
+            <h4><span>Top cost movers</span><small>this week vs last</small></h4>
+            <div class="movers" id="movers"></div>
+          </div>
+          <div class="cell w6">
+            <h4><span>Waste detected</span><small id="wasteSub">—</small></h4>
+            <div class="waste" id="waste"></div>
+          </div>
+
+          <div class="cell show-cell">
+            <h4><span>Showback by project</span><span class="legend"><span><span class="dot az"></span>Azure</span><span><span class="dot aws"></span>AWS</span><span><span class="dot gcp"></span>GCP</span></span></h4>
+            <table class="sb" id="sb"></table>
+          </div>
+
+          <div class="cell w4">
+            <h4><span>Tag compliance</span><small>3 mandatory tags</small></h4>
+            <div class="tagc" id="tagc"></div>
+          </div>
+          <div class="cell w4">
+            <h4><span>Spend by region</span><small>period</small></h4>
+            <div class="svc" id="regions"></div>
+          </div>
+          <div class="cell w4">
+            <h4><span>Expiring commitments</span><small>next 90 days</small></h4>
+            <div class="exp" id="exp"></div>
+          </div>
+
+          <div class="cell util-cell">
+            <h4><span>Compute utilization · last 24h</span><small>CPU %, hourly</small></h4>
+            <div class="heat" id="heat"></div>
+            <div class="heat-legend"><span>0%</span><div class="g"></div><span>100%</span></div>
+            <div class="util-stats">
+              <div><b id="uIdle">—</b><span>Idle (&lt;10%)</span></div>
+              <div><b id="uOver">—</b><span>Overprov.</span></div>
+              <div><b id="uHot">—</b><span>Hot (&gt;85%)</span></div>
+            </div>
+          </div>
+          <div class="cell rec-cell">
+            <h4><span>Top recommendations</span><a href="#recommendations" class="mono" style="font-size:11px;color:var(--acc)">View all →</a></h4>
+            <div class="recs" id="recs"></div>
+            <div class="rec-foot"><span>Approved savings</span><b id="applied">$0 / mo</b></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========== RECOMMENDATIONS ========== -->
+    <section data-view="recommendations" data-screen-label="02 Recommendations" hidden>
+      <div class="page-h">
+        <div><h1>Recommendations</h1><p>Ranked changes with their savings worked out. Approving one sends it to the owning team's queue. Nothing is changed automatically.</p></div>
+        <div class="tools"><div class="seg" id="recSeg">
+          <button data-p="all" class="on">All</button><button data-p="az"><span class="dot az"></span>Azure</button><button data-p="aws"><span class="dot aws"></span>AWS</button><button data-p="gcp"><span class="dot gcp"></span>GCP</button>
+        </div></div>
+      </div>
+      <div class="rec-sum">
+        <div class="panel"><div class="lbl">Open opportunities</div><div class="val" id="rsOpen">—</div></div>
+        <div class="panel"><div class="lbl">Approved · /mo</div><div class="val" id="rsAppr" style="color:var(--acc)">—</div></div>
+        <div class="panel"><div class="lbl">Annualized if all approved</div><div class="val" id="rsYear">—</div></div>
+      </div>
+      <div class="panel"><div class="recs" id="recsAll"></div></div>
+    </section>
+
+    <!-- ========== INVENTORY ========== -->
+    <section data-view="inventory" data-screen-label="03 Cloud inventory" hidden>
+      <div class="page-h">
+        <div><h1>Cloud inventory</h1><p>Every resource across Azure, AWS and GCP, with its mandatory tags: <code class="tagk">Project_Name</code> <code class="tagk">Project_Owner</code> <code class="tagk">End_Date</code>. End dates can be extended by the project owner or an admin.</p></div>
+        <div class="tools"><button class="btn ghost" id="invExport">Export CSV</button></div>
+      </div>
+
+      <div class="um-kpis" id="invKpis"></div>
+
+      <div class="panel" style="margin-bottom:16px">
+        <h4 class="inv-h"><span>Projects by end date</span><small>sorted by nearest end date · click a project to filter</small></h4>
+        <div class="proj-strip" id="projStrip"></div>
+      </div>
+
+      <div class="um-bar">
+        <div class="search"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="7" cy="7" r="5"/><path d="M11 11l3.5 3.5"/></svg><input id="invSearch" placeholder="Search resource, ID, owner or project…"></div>
+        <div class="seg" id="invProv"><button data-p="all" class="on">All</button><button data-p="az"><span class="dot az"></span>Azure</button><button data-p="aws"><span class="dot aws"></span>AWS</button><button data-p="gcp"><span class="dot gcp"></span>GCP</button></div>
+        <select class="sel" id="invProj"><option value="all">All projects</option></select>
+        <select class="sel" id="invType"><option value="all">All resource types</option></select>
+        <div class="seg" id="invTagF"><button data-t="all" class="on">Any tags</button><button data-t="ok">Compliant</button><button data-t="missing">Missing tags</button><button data-t="ending">Ending ≤ 45d</button><button data-t="expired">Expired</button></div>
+      </div>
+
+      <div class="panel" style="padding:0;overflow:hidden"><div class="inv-scroll">
+        <table class="ut inv-t"><thead><tr>
+          <th data-sort="name">Resource</th><th data-sort="type">Type</th><th class="hide-md" data-sort="region">Region</th>
+          <th data-sort="Project_Name">Project Name</th><th class="hide-sm" data-sort="Project_Owner">Project Owner</th><th data-sort="End_Date">End Date</th>
+          <th class="hide-md" data-sort="state">State</th><th data-sort="cost" style="text-align:right">Cost / mo</th>
+        </tr></thead><tbody id="invBody"></tbody></table></div>
+        <div class="inv-foot"><span id="invCount">—</span><div class="pager" id="invPager"></div></div>
+      </div>
+    </section>
+
+    <!-- ========== REPORTS ========== -->
+    <section data-view="reports" data-screen-label="04 Reports" hidden>
+      <div class="page-h">
+        <div><h1>Reports</h1><p>Standard FinOps reports for leadership, finance and project owners. Preview any report, export it, or schedule it to arrive by email.</p></div>
+        <div class="tools">
+          <select class="sel" id="rpPeriod"><option value="oct">October 2026</option><option value="nov" selected>November 2026 (MTD)</option><option value="q3">Q3 FY27</option><option value="ytd">FY27 YTD</option></select>
+          <select class="sel" id="rpBu"><option value="all">All projects</option></select>
+        </div>
+      </div>
+
+      <div class="rp-grid">
+        <div class="rp-lib" id="rpLib"></div>
+        <div class="panel rp-prev">
+          <div class="rp-head">
+            <div><div class="eyebrow" id="rpKicker">Report</div><h2 id="rpTitle">—</h2><p id="rpMeta">—</p></div>
+            <div class="rp-act">
+              <button class="btn ghost" id="rpSched">Schedule</button>
+              <button class="btn ghost" id="rpCsv">Export CSV</button>
+              <button class="btn pri" id="rpPdf">Download PDF</button>
+            </div>
+          </div>
+          <div class="rp-kpis" id="rpKpis"></div>
+          <div class="rp-chart"><svg id="rpSvg"></svg></div>
+          <table class="sb" id="rpTable"></table>
+        </div>
+      </div>
+
+      <div class="panel" style="margin-top:16px">
+        <h4 style="font-size:13px;font-weight:500;color:var(--tx2);margin-bottom:14px;display:flex;justify-content:space-between"><span>Scheduled deliveries</span><small class="mono" style="color:var(--tx3);font-size:11px">sent from <span data-mail="tributary|changepond.com"></span></small></h4>
+        <table class="sb" id="rpSchedT"></table>
+      </div>
+    </section>
+
+    <!-- ========== USERS ========== -->
+    <section data-view="users" data-screen-label="05 User management" hidden>
+      <div class="page-h">
+        <div><h1>User management</h1><p>Control who can see Tributary, what they can do, and which clouds and projects they can view. Sign-in is through Changepond Microsoft accounts, and roles map to app roles.</p></div>
+        <div class="tools"><button class="btn ghost" id="exportUsers">Export</button><button class="btn pri" id="inviteBtn">+ Invite user</button></div>
+      </div>
+      <div class="um-kpis" id="umKpis"></div>
+      <div class="um-tabs" id="umTabs">
+        <button data-t="users" class="on">Users <small id="tUsers"></small></button>
+        <button data-t="roles">Roles &amp; permissions</button>
+        <button data-t="audit">Access log</button>
+      </div>
+
+      <div class="um-pane on" data-t="users">
+        <div class="um-bar">
+          <div class="search"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="7" cy="7" r="5"/><path d="M11 11l3.5 3.5"/></svg><input id="uSearch" placeholder="Search name, email or project…"></div>
+          <div class="seg" id="uRoleF"><button data-r="all" class="on">All roles</button><button data-r="Admin">Admin</button><button data-r="Approver">Approver</button><button data-r="Viewer">Viewer</button></div>
+          <div class="seg" id="uStatF"><button data-s="all" class="on">Any status</button><button data-s="active">Active</button><button data-s="invited">Invited</button><button data-s="suspended">Suspended</button></div>
+        </div>
+        <div class="bulk" id="bulk"><b id="bulkN">0</b> selected
+          <span class="sp" style="flex:1"></span>
+          <select class="rsel" id="bulkRole"><option value="">Change role…</option><option>Admin</option><option>Approver</option><option>Viewer</option></select>
+          <button class="btn ghost" id="bulkSusp">Suspend</button>
+          <button class="btn ghost" id="bulkClear">Clear</button>
+        </div>
+        <div class="panel" style="padding:0;overflow:hidden">
+          <table class="ut"><thead><tr>
+            <th style="width:36px"><input type="checkbox" id="uAll"></th><th>User</th><th>Role</th><th class="hide-sm">Project scope</th><th class="hide-sm">Cloud scope</th><th>Status</th><th class="hide-sm">MFA</th><th class="hide-sm">Last active</th><th></th>
+          </tr></thead><tbody id="uBody"></tbody></table>
+        </div>
+      </div>
+
+      <div class="um-pane" data-t="roles">
+        <div class="panel" style="padding:0;overflow:hidden"><table class="mx" id="matrix"></table></div>
+        <div class="note" style="margin-top:14px">Roles are app roles on the <b>Tributary</b> Entra ID enterprise app: <code>Tributary.Admin</code>, <code>Tributary.Approver</code>, <code>Tributary.Viewer</code>. Assigning an Entra security group (e.g. <code>sg-tributary-finance</code>) grants the role to all its members. Project scope is matched against each resource's <code>Project_Name</code> tag.</div>
+      </div>
+
+      <div class="um-pane" data-t="audit">
+        <div class="panel"><div class="audit" id="audit"></div></div>
+      </div>
+    </section>
+
+    <!-- ========== CONNECTIONS ========== -->
+    <section data-view="connections" data-screen-label="06 Cloud connections" hidden>
+      <div class="page-h">
+        <div><h1>Cloud connections</h1><p>How Tributary reads Changepond's billing and utilization data, and where it stores the results. Cloud access is <b style="color:var(--tx)">read-only</b>, scoped to billing exports and monitoring metrics.</p></div>
+        <div class="tools"><button class="btn ghost" id="openDbWiz">Connect database</button><button class="btn pri" id="openWiz">Connect a cloud</button></div>
+      </div>
+
+      <div class="conn-cards" id="connCards"></div>
+
+      <div class="sec-split">
+        <h4 class="sec-h4"><span>Data store</span><small>where cost facts and tags are kept</small></h4>
+      </div>
+      <div class="db-wrap" id="dbCard"></div>
+
+      <!-- database provisions -->
+      <details class="prov" id="dbProv">
+        <summary>
+          <span class="prov-t">Database provisions</span>
+          <span class="prov-s">Everything that must be true before the warehouse will accept a connection</span>
+          <span class="prov-chev">›</span>
+        </summary>
+        <div class="prov-body" id="dbProvBody"></div>
+      </details>
+
+      <!-- database connect wizard -->
+      <div class="wiz" id="dbWiz" role="dialog" aria-modal="true" aria-label="Connect the database">
+        <div class="scrim2" data-dbclose></div>
+        <div class="wiz-panel">
+          <div class="wiz-h">
+            <div>
+              <div class="eb" id="dbEb">Connect the database</div>
+              <h3 id="dbTitle">Choose the engine</h3>
+              <p id="dbSub">The warehouse connection is used by the API and the ingestion jobs. Credentials are written to the vault, never stored in the app.</p>
+            </div>
+            <button class="x" data-dbclose aria-label="Close">×</button>
+          </div>
+          <div class="wiz-steps" id="dbSteps"></div>
+          <div class="wiz-b">
+            <div class="wiz-pane on" data-dp="1">
+              <div class="prov-pick" id="dbPick"></div>
+              <div class="wf-note" style="margin-top:14px">PostgreSQL 16 is what the schema targets. If you are using a managed service, confirm the major version before continuing &#8212; the partition helper and the <code>FILTER</code> clauses need 12 or newer.</div>
+            </div>
+            <div class="wiz-pane" data-dp="2">
+              <div class="wgrid" id="dbFields"></div>
+              <div class="wf-note" id="dbNote" style="margin-top:14px"></div>
+            </div>
+            <div class="wiz-pane" data-dp="3">
+              <div class="vf" id="dbVf"></div>
+              <div class="wf-note" id="dbVfNote"></div>
+            </div>
+            <div class="wiz-pane" data-dp="4">
+              <div class="done-hero" id="dbDone"></div>
+              <div class="cfg" id="dbCfg"></div>
+              <div class="wf-note" style="margin-top:14px">This is the connection string the API reads at start-up. The password is a vault reference; the ingestion role is deliberately separate from the API role so a bug in a report cannot write a fact table.</div>
+            </div>
+          </div>
+          <div class="wiz-f">
+            <button class="btn ghost" data-dbclose id="dbCancel">Cancel</button>
+            <span class="sp"></span>
+            <button class="btn ghost" id="dbBack" hidden>Back</button>
+            <button class="btn pri" id="dbNext">Continue</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- connect wizard -->
+      <div class="wiz" id="wiz" role="dialog" aria-modal="true" aria-label="Connect a cloud">
+        <div class="scrim2" data-close></div>
+        <div class="wiz-panel">
+          <div class="wiz-h">
+            <div>
+              <div class="eb" id="wizEb">Connect a cloud</div>
+              <h3 id="wizTitle">Choose a provider</h3>
+              <p id="wizSub">Credentials are written to the vault on save. They are never returned to the browser.</p>
+            </div>
+            <button class="x" data-close aria-label="Close">×</button>
+          </div>
+          <div class="wiz-steps" id="wizSteps"></div>
+          <div class="wiz-b">
+            <div class="wiz-pane on" data-p="1">
+              <div class="prov-pick" id="provPick"></div>
+              <div class="wf-note" style="margin-top:14px">Pick the cloud whose billing export you have already enabled. If it is not enabled yet, close this and follow the setup guide first &#8212; the wizard will fail its checks without it.</div>
+            </div>
+            <div class="wiz-pane" data-p="2">
+              <div class="wgrid" id="wFields"></div>
+              <div class="wf-note" id="wNote" style="margin-top:14px"></div>
+            </div>
+            <div class="wiz-pane" data-p="3">
+              <div class="vf" id="vf"></div>
+              <div class="wf-note" id="vfNote"></div>
+            </div>
+            <div class="wiz-pane" data-p="4">
+              <div class="done-hero" id="doneHero"></div>
+              <div class="cfg" id="cfg"></div>
+              <div class="wf-note" style="margin-top:14px">Send this block to the platform team. It contains no secret: the certificate reference and the ExternalId live in the vault and are resolved at runtime by the ingestion service.</div>
+            </div>
+          </div>
+          <div class="wiz-f">
+            <button class="btn ghost" data-close id="wizCancel">Cancel</button>
+            <span class="sp"></span>
+            <button class="btn ghost" id="wizBack" hidden>Back</button>
+            <button class="btn pri" id="wizNext">Continue</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <h4 style="font-size:13px;font-weight:500;color:var(--tx2);margin-bottom:14px">Backend architecture</h4>
+        <div class="arch">
+          <div class="col">
+            <div class="box"><span class="dot az"></span> Azure Cost exports<small>Storage account · daily CSV/Parquet</small></div>
+            <div class="box"><span class="dot aws"></span> AWS CUR 2.0<small>S3 · hourly Parquet</small></div>
+            <div class="box"><span class="dot gcp"></span> GCP Billing export<small>BigQuery dataset</small></div>
+          </div>
+          <span class="arr">→</span>
+          <div class="col"><div class="box">Ingestion workers<small>scheduled · read-only creds from Key Vault</small></div><div class="box">Metrics collectors<small>Monitor / CloudWatch / Cloud Monitoring</small></div></div>
+          <span class="arr">→</span>
+          <div class="col"><div class="box hl">Normalize to FOCUS 1.x<small>one schema for 3 clouds + tag mapping</small></div></div>
+          <span class="arr">→</span>
+          <div class="col"><div class="box">Cost warehouse<small>Postgres / ADX / BigQuery</small></div><div class="box">Tributary API + UI<small>Entra ID SSO</small></div></div>
+        </div>
+      </div>
+
+      <div class="tabs" id="guideTabs">
+        <button data-g="az" class="on"><span class="dot az"></span>Azure</button>
+        <button data-g="aws"><span class="dot aws"></span>AWS</button>
+        <button data-g="gcp"><span class="dot gcp"></span>GCP</button>
+        <button data-g="be">Backend config</button>
+      </div>
+
+      <!-- AZURE -->
+      <div class="guide on" data-g="az">
+        <div class="guide-grid">
+          <div class="gsteps">
+            <div class="gstep"><div><h5>Register an app in Microsoft Entra ID</h5><p>Create a single-tenant app registration named <code>tributary-reader</code>. Use a certificate credential or a managed identity if Tributary runs in Azure. Avoid client secrets.</p>
+<pre class="code"><button class="cp">Copy</button>az ad sp create-for-rbac --name tributary-reader \
+  --skip-assignment --create-cert --keyvault kv-cp-tributary --cert tributary-reader</pre></div></div>
+            <div class="gstep"><div><h5>Grant read-only cost &amp; monitoring roles</h5><p>Assign <code>Cost Management Reader</code> and <code>Monitoring Reader</code> at the management group, so new subscriptions are covered automatically. For EA/MCA billing scopes, also add <code>Billing account reader</code>.</p>
+<pre class="code"><button class="cp">Copy</button>MG=/providers/Microsoft.Management/managementGroups/mg-changepond
+for ROLE in "Cost Management Reader" "Monitoring Reader"; do
+  az role assignment create --assignee &lt;APP_ID&gt; --role "$ROLE" --scope $MG
+done</pre></div></div>
+            <div class="gstep"><div><h5>Schedule a daily cost export</h5><p>In Cost Management → Exports, create an <b>Amortized cost (FOCUS)</b> export to a storage account. Tributary reads new files as they arrive.</p>
+<pre class="code"><button class="cp">Copy</button>az costmanagement export create --name tributary-daily \
+  --scope "/providers/Microsoft.Billing/billingAccounts/&lt;BILLING_ID&gt;" \
+  --storage-account-id &lt;STORAGE_ID&gt; --storage-container cost-exports \
+  --timeframe MonthToDate --recurrence Daily --type AmortizedCost</pre></div></div>
+            <div class="gstep"><div><h5>Allow the app to read the export container</h5><p>Grant <code>Storage Blob Data Reader</code> on the <code>cost-exports</code> container only. Utilization comes from the Azure Monitor Metrics API, and rightsizing hints from the Azure Advisor API.</p></div></div>
+          </div>
+          <div class="perm">
+            <div class="panel"><h6>Permissions requested</h6><ul><li>Cost Management Reader</li><li>Monitoring Reader</li><li>Storage Blob Data Reader (container)</li><li>Advisor: read (included in Reader)</li></ul></div>
+            <div class="note"><b>Values to send the CoE:</b> Tenant ID, App (client) ID, billing account ID, storage account + container.</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- AWS -->
+      <div class="guide" data-g="aws">
+        <div class="guide-grid">
+          <div class="gsteps">
+            <div class="gstep"><div><h5>Create a CUR 2.0 export in the payer account</h5><p>In Billing → Data Exports, create a <b>Standard (CUR 2.0)</b> or <b>FOCUS</b> export in hourly Parquet format, with resource IDs included, delivered to <code>s3://cp-cur-exports</code>.</p>
+<pre class="code"><button class="cp">Copy</button>aws bcm-data-exports create-export --export '{
+  "Name": "tributary-cur2",
+  "DataQuery": { "QueryStatement": "SELECT * FROM COST_AND_USAGE_REPORT",
+    "TableConfigurations": { "COST_AND_USAGE_REPORT": {
+      "TIME_GRANULARITY": "HOURLY", "INCLUDE_RESOURCES": "TRUE" } } },
+  "DestinationConfigurations": { "S3Destination": {
+    "S3Bucket": "cp-cur-exports", "S3Prefix": "cur2", "S3Region": "ap-south-1",
+    "S3OutputConfigurations": { "Format": "PARQUET", "Compression": "PARQUET",
+      "OutputType": "CUSTOM", "Overwrite": "OVERWRITE_REPORT" } } },
+  "RefreshCadence": { "Frequency": "SYNCHRONOUS" } }'</pre></div></div>
+            <div class="gstep"><div><h5>Create a cross-account read-only IAM role</h5><p>Create a role named <code>TributaryReadOnly</code> that trusts the Tributary runtime account and requires an <code>ExternalId</code>. Deploy it to every member account with a CloudFormation StackSet.</p>
+<pre class="code"><button class="cp">Copy</button><span class="c">// trust policy</span>
+{ "Effect": "Allow",
+  "Principal": { "AWS": "arn:aws:iam::&lt;TRIBUTARY_ACCT&gt;:root" },
+  "Action": "sts:AssumeRole",
+  "Condition": { "StringEquals": { "sts:ExternalId": "cp-tributary-&lt;uuid&gt;" } } }</pre></div></div>
+            <div class="gstep"><div><h5>Attach a least-privilege policy</h5><p>Grant read access to the CUR bucket, Cost Explorer, CloudWatch metrics and Compute Optimizer, plus the AWS managed <code>ViewOnlyAccess</code> policy for the resource inventory.</p>
+<pre class="code"><button class="cp">Copy</button>{ "Version": "2012-10-17", "Statement": [
+  { "Effect": "Allow", "Action": ["s3:GetObject","s3:ListBucket"],
+    "Resource": ["arn:aws:s3:::cp-cur-exports","arn:aws:s3:::cp-cur-exports/*"] },
+  { "Effect": "Allow", "Action": ["ce:Get*","ce:Describe*","cloudwatch:GetMetricData",
+    "cloudwatch:ListMetrics","compute-optimizer:Get*","savingsplans:Describe*",
+    "ec2:DescribeReservedInstances*"], "Resource": "*" } ] }</pre></div></div>
+            <div class="gstep"><div><h5>Opt in to Compute Optimizer</h5><p>Enable it at the organization level, so rightsizing data for EC2, EBS, Lambda and RDS covers all 23 accounts.</p></div></div>
+          </div>
+          <div class="perm">
+            <div class="panel"><h6>Permissions requested</h6><ul><li>s3:GetObject on CUR bucket</li><li>ce:Get* (Cost Explorer)</li><li>cloudwatch:GetMetricData</li><li>compute-optimizer:Get*</li><li>ViewOnlyAccess (inventory)</li></ul></div>
+            <div class="note"><b>Values to send the CoE:</b> Payer account ID, role ARN, external ID, bucket + prefix, region.</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- GCP -->
+      <div class="guide" data-g="gcp">
+        <div class="guide-grid">
+          <div class="gsteps">
+            <div class="gstep"><div><h5>Enable Cloud Billing export to BigQuery</h5><p>In Billing → Billing export, turn on <b>Detailed usage cost</b> (resource level) and <b>Pricing</b> exports to the dataset <code>cp-billing.billing_export</code>.</p></div></div>
+            <div class="gstep"><div><h5>Create a service account in the billing project</h5><p>Prefer <b>Workload Identity Federation</b> from Azure or AWS over downloading JSON keys.</p>
+<pre class="code"><button class="cp">Copy</button>gcloud iam service-accounts create tributary-reader \
+  --project=cp-billing --display-name="Tributary read-only"</pre></div></div>
+            <div class="gstep"><div><h5>Grant BigQuery, billing and monitoring read roles</h5><p>Add data-read roles on the billing dataset, plus viewer roles at the organization level for metrics and recommendations.</p>
+<pre class="code"><button class="cp">Copy</button>SA=tributary-reader<span data-mail="|cp-billing.iam.gserviceaccount.com"></span>
+gcloud projects add-iam-policy-binding cp-billing --member=serviceAccount:$SA --role=roles/bigquery.dataViewer
+gcloud projects add-iam-policy-binding cp-billing --member=serviceAccount:$SA --role=roles/bigquery.jobUser
+gcloud organizations add-iam-policy-binding &lt;ORG_ID&gt; --member=serviceAccount:$SA --role=roles/monitoring.viewer
+gcloud organizations add-iam-policy-binding &lt;ORG_ID&gt; --member=serviceAccount:$SA --role=roles/recommender.viewer
+gcloud beta billing accounts add-iam-policy-binding &lt;BILLING_ID&gt; --member=serviceAccount:$SA --role=roles/billing.viewer</pre></div></div>
+            <div class="gstep"><div><h5>Enable the required APIs</h5><p>Enable <code>bigquery</code>, <code>monitoring</code>, <code>recommender</code> and <code>cloudbilling</code> on the billing project. Two projects are currently missing <code>monitoring.viewer</code>.</p></div></div>
+          </div>
+          <div class="perm">
+            <div class="panel"><h6>Permissions requested</h6><ul><li>bigquery.dataViewer (dataset)</li><li>bigquery.jobUser</li><li>monitoring.viewer (org)</li><li>recommender.viewer (org)</li><li>billing.viewer</li></ul></div>
+            <div class="note"><b>Values to send the CoE:</b> Billing account ID, project + dataset, service account email, WIF pool/provider.</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- BACKEND -->
+      <div class="guide" data-g="be">
+        <div class="guide-grid">
+          <div class="gsteps">
+            <div class="gstep"><div><h5>Store credentials in Key Vault, never in code</h5><p>The backend loads cloud credentials at runtime through its managed identity. Below is the connector config the ingestion service reads.</p>
+<pre class="code"><button class="cp">Copy</button><span class="c"># tributary/config/connectors.yaml</span>
+<span class="k">azure</span>:
+  tenant_id: ${KV:azure-tenant-id}
+  client_id: ${KV:azure-client-id}
+  cert:      ${KV:tributary-reader}
+  billing_scope: /providers/Microsoft.Billing/billingAccounts/&lt;ID&gt;
+  export: { account: stcptributary, container: cost-exports }
+<span class="k">aws</span>:
+  role_arn:    arn:aws:iam::&lt;PAYER&gt;:role/TributaryReadOnly
+  external_id: ${KV:aws-external-id}
+  cur: { bucket: cp-cur-exports, prefix: cur2, region: ap-south-1 }
+<span class="k">gcp</span>:
+  wif_config: ${KV:gcp-wif-config}
+  billing_table: cp-billing.billing_export.gcp_billing_export_resource_v1_*
+schedule: { billing: "0 */6 * * *", metrics: "*/30 * * * *" }</pre></div></div>
+            <div class="gstep"><div><h5>Ingest &amp; normalize</h5><p>Each connector pulls new billing files or rows and maps them to the <b>FOCUS</b> open billing schema. That way <code>ServiceCategory</code>, <code>BilledCost</code>, <code>EffectiveCost</code> and tags line up across all three clouds.</p>
+<pre class="code"><button class="cp">Copy</button><span class="c"># python (sketch)</span>
+from azure.identity import CertificateCredential
+import boto3; from google.cloud import bigquery
+
+aws = boto3.client("sts").assume_role(RoleArn=cfg.aws.role_arn,
+        RoleSessionName="tributary", ExternalId=cfg.aws.external_id)
+s3  = boto3.client("s3", **creds(aws))            <span class="c"># read CUR parquet</span>
+bq  = bigquery.Client(project="cp-billing")       <span class="c"># query billing export</span>
+az  = CertificateCredential(cfg.az.tenant_id, cfg.az.client_id, cfg.az.cert)
+
+rows = normalize_focus(read_az(az), read_cur(s3), read_bq(bq))
+warehouse.upsert("cost_daily", rows)</pre></div></div>
+            <div class="gstep"><div><h5>Collect utilization &amp; recommendations</h5><p>Pull CPU and memory metrics from Azure Monitor, CloudWatch and Cloud Monitoring. Merge them with native advisors (Azure Advisor, AWS Compute Optimizer, GCP Recommender) and Tributary's own rules.</p></div></div>
+            <div class="gstep"><div><h5>Build the cloud inventory &amp; read the mandatory tags</h5><p>Fetch resources and their tags from <b>Azure Resource Graph</b>, the <b>AWS Resource Groups Tagging API</b> (or AWS Config) and the <b>GCP Cloud Asset Inventory</b>. Join them to billing on resource ID. Read <code>Project_Name</code>, <code>Project_Owner</code> and <code>End_Date</code>; on GCP, read the lowercase labels.</p>
+<pre class="code"><button class="cp">Copy</button><span class="c">// Azure Resource Graph (KQL)</span>
+Resources | project id, name, type, location,
+  Project_Name=tags['Project_Name'], Project_Owner=tags['Project_Owner'], End_Date=tags['End_Date']
+<span class="c"># AWS</span>
+aws resourcegroupstaggingapi get-resources --tag-filters Key=Project_Name
+<span class="c"># GCP</span>
+gcloud asset search-all-resources --scope=organizations/&lt;ORG_ID&gt; --query="labels.project_name:*"</pre>
+<p style="margin-top:10px">Extending a project's End_Date requires a <b>tag-write</b> role, separate from the read-only reader: <code>Tag Contributor</code> (Azure), <code>tag:TagResources</code> (AWS) and <code>resourcemanager.tagUser</code> / label update (GCP).</p></div></div>
+            <div class="gstep"><div><h5>Secure the portal</h5><p>Front the UI with <b>Entra ID SSO</b> for Changepond staff. Use app roles <code>Tributary.Viewer</code>, <code>Tributary.Approver</code> and <code>Tributary.Admin</code>, and show project owners only the spend tagged with their <code>Project_Name</code>.</p></div></div>
+          </div>
+          <div class="perm">
+            <div class="panel"><h6>Suggested stack</h6><ul><li>Runtime: Azure Container Apps / AKS</li><li>Secrets: Azure Key Vault</li><li>Warehouse: PostgreSQL or ADX</li><li>Schema: FOCUS 1.x</li><li>Auth: Entra ID (OIDC)</li></ul></div>
+            <div class="note"><b>Mandatory tags:</b> every resource carries <code>Project_Name</code>, <code>Project_Owner</code> and <code>End_Date</code> (YYYY-MM-DD, can be extended). Enforce them with Azure Policy (deny), AWS Organizations tag policies + SCP, and GCP org policy. GCP labels must be lowercase, so use <code>project_name</code>, <code>project_owner</code> and <code>end_date</code>; Tributary maps them to the same keys. Spend without <code>Project_Name</code> shows as <b>Unallocated</b>.</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========== ABOUT ========== -->
+    <section data-view="about" data-screen-label="07 About the name" hidden>
+      <div class="about">
+        <div class="panel" style="padding:36px">
+          <div class="eyebrow">Why "Tributary"</div>
+          <h2 style="margin-top:14px">Three clouds flow in. <em>One clear pond.</em></h2>
+          <div class="def"><b>trib·u·tar·y</b> /ˈtrɪbjəˌtɛri/ <i>noun</i><br>a stream that flows into a larger river or lake, feeding it.</div>
+          <p>Changepond already has water in its name. A pond is fed by the streams that flow into it. Azure, AWS and GCP are Changepond's three tributaries: separate sources, each with its own bill, terms and console.</p>
+          <p>Tributary is where they all flow into one place. Every cost, metric and recommendation lands in a single, clear pond that the whole company can see into.</p>
+          <div class="mark-big">
+            <svg width="220" height="140" viewBox="0 0 220 140" fill="none">
+              <path d="M20 14c40 0 60 40 86 80" stroke="var(--az)" stroke-width="3" stroke-linecap="round"/>
+              <path d="M110 6v88" stroke="var(--aws)" stroke-width="3" stroke-linecap="round"/>
+              <path d="M200 14c-40 0-60 40-86 80" stroke="var(--gcp)" stroke-width="3" stroke-linecap="round"/>
+              <ellipse cx="110" cy="112" rx="70" ry="20" fill="var(--acc)"/>
+            </svg>
+          </div>
+        </div>
+        <div class="panel" style="padding:36px">
+          <div class="reasons">
+            <div class="reason"><span>01</span><div><b>Rooted in the Changepond name</b><p>A tributary feeds a pond. The name ties straight back to the company, so it feels like Changepond's own tool and not a bought-in product.</p></div></div>
+            <div class="reason"><span>02</span><div><b>Describes what the app does</b><p>Many sources, one destination. The name explains multi-cloud aggregation without technical jargon.</p></div></div>
+            <div class="reason"><span>03</span><div><b>A quiet nod to "tribute"</b><p>From the Latin <i>tributum</i>, a payment owed. Cloud bills are the tribute we pay each month, and Tributary makes sure we only pay what we need to.</p></div></div>
+            <div class="reason"><span>04</span><div><b>Distinct in the FinOps space</b><p>Most tools here use "cloud", "cost" or "ops" names. Tributary is a real, easy-to-say word, which makes it memorable on the intranet and in Slack (<code style="font-family:var(--mono);font-size:12px">#tributary</code>).</p></div></div>
+            <div class="reason"><span>05</span><div><b>Room to grow</b><p>Adding Oracle Cloud, SaaS licences or on-prem later just means adding another tributary. The name scales with the platform.</p></div></div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+</div>
+<!-- invite modal -->
+<div class="scrim" id="scrim"></div>
+<div class="modal" id="invite" role="dialog" aria-modal="true">
+  <h3>Invite a user</h3>
+  <div class="sub">They'll get an email invitation and sign in with their Changepond Microsoft account.</div>
+  <div class="mf2">
+    <div class="mf" id="ivNameF"><label>Full name</label><input type="text" id="ivName" placeholder="e.g. Lakshmi Iyer"><span class="msg"></span></div>
+    <div class="mf" id="ivEmailF"><label>Work email</label><input type="email" id="ivEmail" placeholder="name at changepond.com" data-ph-mail="name"><span class="msg"></span></div>
+  </div>
+  <div class="mf"><label>Role</label>
+    <div class="rolepick" id="ivRole">
+      <button data-r="Viewer" class="on"><b>Viewer</b><small>See dashboards &amp; reports</small></button>
+      <button data-r="Approver"><b>Approver</b><small>+ approve recommendations</small></button>
+      <button data-r="Admin"><b>Admin</b><small>+ users &amp; connections</small></button>
+    </div>
+  </div>
+  <div class="mf2">
+    <div class="mf"><label>Project scope</label><select id="ivBu"><option>All projects</option><option>Phoenix ERP</option><option>Atlas Customer Portal</option><option>Insight Analytics</option><option>Nimbus Shared Infra</option><option>Sentinel QA Automation</option><option>Orion Mobile</option></select></div>
+    <div class="mf"><label>Cloud scope</label><div class="chks" id="ivClouds"><label><input type="checkbox" value="az" checked>Azure</label><label><input type="checkbox" value="aws" checked>AWS</label><label><input type="checkbox" value="gcp" checked>GCP</label></div></div>
+  </div>
+  <div class="mf"><label>Personal note (optional)</label><textarea id="ivNote" placeholder="Welcome to Tributary. You'll see Data Platform spend here."></textarea></div>
+  <div class="acts"><button class="btn ghost" id="ivCancel">Cancel</button><button class="btn pri" id="ivSend">Send invite</button></div>
+</div>
+
+<!-- user drawer -->
+<aside class="drawer" id="drawer" aria-label="User details">
+  <div class="dr-h"><span class="av" id="drAv"></span><div><b id="drName"></b><small id="drMail"></small></div><button class="x" id="drX" aria-label="Close">×</button></div>
+  <div class="dr-b">
+    <div><h6>Access</h6>
+      <div class="mf"><label>Role</label><select id="drRole"><option>Admin</option><option>Approver</option><option>Viewer</option></select></div>
+      <div class="mf"><label>Project scope</label><select id="drBu"><option>All projects</option><option>Phoenix ERP</option><option>Atlas Customer Portal</option><option>Insight Analytics</option><option>Nimbus Shared Infra</option><option>Sentinel QA Automation</option><option>Orion Mobile</option></select></div>
+      <div class="mf"><label>Cloud scope</label><div class="chks" id="drClouds"><label><input type="checkbox" value="az">Azure</label><label><input type="checkbox" value="aws">AWS</label><label><input type="checkbox" value="gcp">GCP</label></div></div>
+    </div>
+    <div><h6>Account</h6><dl class="dl2" id="drInfo"></dl></div>
+    <div><h6>Recent activity</h6><div class="mini-au" id="drAudit"></div></div>
+  </div>
+  <div class="dr-f"><button class="btn pri" id="drSave">Save changes</button><button class="btn ghost" id="drReset">Reset MFA</button><span style="flex:1"></span><button class="btn danger" id="drSusp">Suspend</button></div>
+</aside>
+
+<!-- inventory: resource drawer -->
+<aside class="drawer" id="invDrawer" aria-label="Resource details">
+  <div class="dr-h"><span class="av inv-av" id="idIc"></span><div style="min-width:0"><b id="idName" style="word-break:break-all"></b><small id="idType"></small></div><button class="x" id="idX" aria-label="Close">×</button></div>
+  <div class="dr-b">
+    <div><h6>Mandatory tags</h6>
+      <div class="mf" id="idPnF"><label>Project Name <small style="color:var(--tx3)" class="mono">· tag Project_Name</small></label><select id="idPn"></select><span class="msg"></span></div>
+      <div class="mf" id="idPoF"><label>Project Owner <small style="color:var(--tx3)" class="mono">· tag Project_Owner</small></label><input type="text" id="idPo" placeholder="e.g. Priya Raman"><span class="msg"></span></div>
+      <div class="mf" id="idEdF"><label>End Date <small style="color:var(--tx3)" class="mono">· tag End_Date, extendable</small></label><input type="date" id="idEd" style="color-scheme:dark"><span class="msg"></span></div>
+    </div>
+    <div><h6>Other tags</h6><div class="tag-list" id="idOther"></div></div>
+    <div><h6>Resource</h6><dl class="dl2" id="idInfo"></dl></div>
+  </div>
+  <div class="dr-f"><button class="btn pri" id="idSave" data-approve-only>Save tags</button><button class="btn ghost" id="idCancel">Close</button></div>
+</aside>
+
+<!-- inventory: extend project modal -->
+<div class="modal" id="extModal" role="dialog" aria-modal="true">
+  <h3>Extend project end date</h3>
+  <div class="sub" id="extSub">—</div>
+  <div class="ext-quick" id="extQuick"><button data-m="1">+1 month</button><button data-m="3">+3 months</button><button data-m="6">+6 months</button><button data-m="12">+1 year</button></div>
+  <div class="mf2">
+    <div class="mf"><label>Current end date</label><input type="text" id="extCur" disabled></div>
+    <div class="mf" id="extNewF"><label>New end date</label><input type="date" id="extNew" style="color-scheme:dark"><span class="msg"></span></div>
+  </div>
+  <div class="mf" id="extWhyF"><label>Reason for extension</label><textarea id="extWhy" placeholder="e.g. SOW amendment #4 signed, phase 2 go-live moved to March"></textarea><span class="msg"></span></div>
+  <div class="note" id="extNote" style="margin-top:4px">—</div>
+  <div class="acts"><button class="btn ghost" id="extCancel">Cancel</button><button class="btn pri" id="extSave" data-approve-only>Extend end date</button></div>
+</div>
+
+<div class="toast" id="toast"></div>
+<script>(function(){var at=String.fromCharCode(64);document.querySelectorAll('[data-mail]').forEach(function(e){var p=e.getAttribute('data-mail').split('|');e.textContent=p[0]+at+p[1];});document.querySelectorAll('[data-ph-mail]').forEach(function(e){e.placeholder=e.getAttribute('data-ph-mail')+at+'changepond.com';});})();</script>
+<script src="tributary.js?v=16"></script>
+<script src="tributary-widgets.js?v=16"></script>
+<script src="tributary-reports.js?v=16"></script>
+<script src="tributary-admin.js?v=16"></script>
+<script src="tributary-inventory.js?v=16"></script>
+<script src="tributary-ops.js?v=16"></script>
+<script src="tributary-connect.js?v=16"></script>
+<script src="tributary-db.js?v=16"></script>
+<script>
+  // Point the UI at the API. Same origin by default; set an absolute URL if the
+  // API lives on another host.
+  window.TRIBUTARY_API = "/api";
+</script>
+<script src="tributary-api.js?v=16"></script>
+<script src="tributary-persist.js?v=16"></script>
+</body>
+</html>

@@ -1,0 +1,606 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tributary — Architecture &amp; Readiness</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --ink:#111820; --ink2:#414e5b; --ink3:#6d7a87; --line:#dde2e4; --line2:#eef1f2;
+  --paper:#ffffff; --tint:#f6f8f7; --tint2:#eef3ee;
+  --navy:#123a7a; --navy2:#0b2550; --acc:#8fd21f; --accd:#e8f7cf;
+  --aws:#b06a00; --az:#1d5fbf; --gcp:#0d7a52; --bad:#b3261e; --warn:#8a6100;
+  --sans:"Instrument Sans",system-ui,sans-serif; --mono:"JetBrains Mono",ui-monospace,monospace;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html{background:#e8ebec}
+body{background:var(--paper);color:var(--ink);font-family:var(--sans);font-size:10.4pt;line-height:1.55;-webkit-font-smoothing:antialiased}
+.page{max-width:860px;margin:0 auto;background:var(--paper);padding:0 0 40px}
+
+/* running head */
+.runhead{display:flex;align-items:center;gap:14px;padding:16px 56px;border-bottom:1px solid var(--line);font-family:var(--mono);font-size:8pt;letter-spacing:.06em;text-transform:uppercase;color:var(--ink3)}
+.runhead img{height:11px;display:block}
+.runhead .sep{width:1px;height:14px;background:var(--line)}
+.runhead .r{margin-left:auto;display:flex;gap:16px}
+.pad{padding:0 56px}
+
+/* cover */
+.cover{padding:54px 56px 40px;border-bottom:1px solid var(--line);position:relative;overflow:hidden}
+.cover::after{content:"";position:absolute;right:-60px;top:-60px;width:320px;height:320px;border-radius:50%;background:radial-gradient(circle at 50% 50%,var(--accd),transparent 70%);opacity:.85;pointer-events:none}
+.eyebrow{font-family:var(--mono);font-size:8pt;letter-spacing:.14em;text-transform:uppercase;color:var(--navy)}
+h1{font-size:33pt;line-height:1.04;letter-spacing:-.035em;font-weight:600;margin:14px 0 0;max-width:600px;position:relative}
+h1 em{font-style:normal;color:var(--navy)}
+.sub{margin-top:14px;font-size:12pt;color:var(--ink2);max-width:520px;line-height:1.5;position:relative}
+.meta{display:flex;gap:34px;margin-top:30px;padding-top:20px;border-top:1px solid var(--line);position:relative;flex-wrap:wrap}
+.meta div{font-size:9pt}
+.meta span{display:block;font-family:var(--mono);font-size:7.5pt;letter-spacing:.1em;text-transform:uppercase;color:var(--ink3);margin-bottom:3px}
+.meta b{font-weight:600}
+
+/* verdict */
+.verdict{margin:26px 56px 0;border:1px solid var(--line);border-radius:10px;padding:18px 20px;background:var(--tint);display:grid;grid-template-columns:auto 1fr;gap:16px;align-items:start}
+.vbadge{font-family:var(--mono);font-size:7.5pt;letter-spacing:.1em;text-transform:uppercase;background:var(--navy);color:#fff;padding:5px 9px;border-radius:4px;white-space:nowrap}
+.verdict h3{font-size:12.5pt;font-weight:600;letter-spacing:-.01em}
+.verdict p{font-size:10pt;color:var(--ink2);margin-top:4px}
+
+/* sections */
+section{padding:34px 56px 0;break-inside:auto}
+.sec-h{display:flex;align-items:baseline;gap:14px;border-top:2px solid var(--ink);padding-top:12px;margin-bottom:18px}
+.sec-h .n{font-family:var(--mono);font-size:8.5pt;color:var(--navy);letter-spacing:.08em;font-weight:600}
+.sec-h h2{font-size:16.5pt;font-weight:600;letter-spacing:-.02em}
+.sec-h .tag{margin-left:auto;font-family:var(--mono);font-size:7.5pt;letter-spacing:.08em;text-transform:uppercase;color:var(--ink3)}
+p{color:var(--ink2);margin-bottom:10px;text-wrap:pretty}
+p strong,li strong{color:var(--ink);font-weight:600}
+h4{font-size:10.5pt;font-weight:600;margin:16px 0 6px;letter-spacing:-.005em}
+.lead{font-size:11.2pt;color:var(--ink2);max-width:640px;margin-bottom:16px}
+
+/* scorecard */
+.score{display:grid;grid-template-columns:repeat(2,1fr);gap:0;border:1px solid var(--line);border-radius:10px;overflow:hidden;margin-bottom:6px}
+.srow{display:grid;grid-template-columns:1fr auto;gap:10px;padding:9px 14px;border-bottom:1px solid var(--line2);font-size:9.6pt;align-items:center}
+.srow:nth-child(odd){border-right:1px solid var(--line2)}
+.srow:nth-last-child(-n+2){border-bottom:0}
+.srow b{font-weight:600}
+.srow small{display:block;font-size:8.4pt;color:var(--ink3);margin-top:1px}
+.pill{font-family:var(--mono);font-size:7.4pt;letter-spacing:.06em;text-transform:uppercase;padding:2px 7px;border-radius:20px;border:1px solid;white-space:nowrap}
+.pill.ok{color:#2a6b12;border-color:#bfe0a4;background:#f1f9e8}
+.pill.warn{color:var(--warn);border-color:#e6d3a1;background:#fdf7e6}
+.pill.bad{color:var(--bad);border-color:#eec2be;background:#fdf0ef}
+
+/* diagram */
+.fig{border:1px solid var(--line);border-radius:10px;background:var(--tint);padding:18px 18px 12px;margin:16px 0 6px;break-inside:avoid}
+.fig svg{width:100%;height:auto;display:block}
+.cap{font-size:8.4pt;color:var(--ink3);margin-top:8px;font-family:var(--mono);letter-spacing:.02em}
+.cap b{color:var(--ink2);font-weight:500}
+
+/* tables */
+table{width:100%;border-collapse:collapse;font-size:9.2pt;margin:8px 0 14px}
+th{text-align:left;font-family:var(--mono);font-size:7.4pt;letter-spacing:.08em;text-transform:uppercase;color:var(--ink3);font-weight:500;padding:0 10px 7px 0;border-bottom:1.5px solid var(--ink)}
+td{padding:7px 10px 7px 0;border-bottom:1px solid var(--line2);vertical-align:top;color:var(--ink2)}
+td:first-child{color:var(--ink)}
+tr:last-child td{border-bottom:0}
+.mono{font-family:var(--mono);font-size:8.4pt}
+.nowrap{white-space:nowrap}
+.num{text-align:right;font-family:var(--mono)}
+.tagc{font-family:var(--mono);font-size:7.6pt;padding:1px 5px;border-radius:3px;border:1px solid var(--line);color:var(--ink2);white-space:nowrap}
+code{font-family:var(--mono);font-size:8.6pt;background:var(--tint2);padding:1px 4px;border-radius:3px;color:var(--ink)}
+pre{font-family:var(--mono);font-size:8.4pt;line-height:1.6;background:var(--tint);border:1px solid var(--line);border-radius:8px;padding:12px 14px;overflow-x:auto;color:var(--ink2);margin:8px 0 14px;break-inside:avoid}
+pre .c{color:var(--ink3)} pre .k{color:var(--navy);font-weight:600}
+
+/* two col */
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:22px}
+.cols h4:first-child{margin-top:0}
+
+/* callout */
+.call{border-left:3px solid var(--acc);background:var(--accd);padding:10px 14px;border-radius:0 6px 6px 0;font-size:9.6pt;color:#33431d;margin:12px 0}
+.call b{color:#22300f}
+.call.blue{border-left-color:var(--navy);background:#eef2fa;color:#25324b}
+.call.blue b{color:var(--navy2)}
+.call.grey{border-left-color:var(--ink3);background:var(--tint);color:var(--ink2)}
+
+/* phases */
+.phase{display:grid;grid-template-columns:96px 1fr;gap:16px;padding:12px 0;border-top:1px solid var(--line2);break-inside:avoid}
+.phase:first-of-type{border-top:0}
+.phase .lbl .p{font-family:var(--mono);font-size:8pt;color:var(--navy);letter-spacing:.08em;text-transform:uppercase}
+.phase .lbl .w{font-size:8.4pt;color:var(--ink3);margin-top:2px}
+.phase h4{margin:0 0 4px;font-size:10.4pt}
+.phase ul{margin:0;padding-left:14px;font-size:9.4pt;color:var(--ink2)}
+.phase li{margin-bottom:2px}
+.phase .exit{font-size:8.8pt;color:var(--ink3);margin-top:5px;font-style:italic}
+
+/* checklist */
+.chk{display:grid;grid-template-columns:1fr 1fr;gap:2px 22px;font-size:9.4pt}
+.chk div{display:flex;gap:8px;padding:4px 0;border-bottom:1px dotted var(--line);color:var(--ink2)}
+.chk i{width:11px;height:11px;border:1.2px solid var(--ink3);border-radius:2px;flex:none;margin-top:3px;display:block}
+.chk i.done{background:var(--navy);border-color:var(--navy);position:relative}
+.chk i.done::after{content:"✓";position:absolute;inset:0;color:#fff;font-size:8px;line-height:9px;text-align:center;font-weight:700}
+
+/* decision list */
+.dec{border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.dec div{display:grid;grid-template-columns:22px 1fr auto;gap:10px;padding:8px 12px;border-bottom:1px solid var(--line2);font-size:9.4pt;align-items:center}
+.dec div:last-child{border-bottom:0}
+.dec em{font-style:normal;font-family:var(--mono);font-size:8pt;color:var(--ink3);white-space:nowrap}
+.dec span.n{font-family:var(--mono);font-size:8pt;color:var(--navy)}
+
+footer{margin:36px 56px 0;padding-top:14px;border-top:1px solid var(--line);display:flex;justify-content:space-between;font-family:var(--mono);font-size:7.6pt;letter-spacing:.06em;text-transform:uppercase;color:var(--ink3)}
+
+@media print{
+  html{background:#fff}
+  body{font-size:9.6pt}
+  .page{max-width:none;padding:0}
+  .runhead{position:running(head)}
+  section{padding:22px 0 0;break-inside:avoid-page}
+  .pad,.cover{padding-left:0;padding-right:0}
+  .cover{padding-top:0}
+  h1{font-size:28pt}
+  table,pre,.fig,.phase,.dec{break-inside:avoid}
+  .sec-h{break-after:avoid}
+}
+@media (max-width:720px){
+  .pad,.cover,section,footer{padding-left:20px;padding-right:20px}
+  .verdict{margin-left:20px;margin-right:20px}
+  .score,.cols,.chk{grid-template-columns:1fr}
+  .srow:nth-child(odd){border-right:0}
+  .runhead{padding:12px 20px}.runhead .r span:not(:last-child){display:none}
+  h1{font-size:24pt}
+}
+</style>
+</head>
+<body>
+<div class="page">
+
+  <div class="runhead">
+    <img src="assets/changepond-logo.png" alt="Changepond">
+    <span class="sep"></span>
+    <span>Tributary · Architecture &amp; Readiness</span>
+    <div class="r"><span>Internal</span><span>v1.0</span><span>Dec 2026</span></div>
+  </div>
+
+  <div class="cover">
+    <div class="eyebrow">Cloud Center of Excellence · Assessment</div>
+    <h1>Tributary <em>architecture and production readiness</em></h1>
+    <p class="sub">How Changepond's multi-cloud cost and operations portal connects to Azure, AWS and Google Cloud, what it stores, and what has to be true before it runs in production.</p>
+    <div class="meta">
+      <div><span>Prepared for</span><b>Cloud CoE · Finance · IT Security</b></div>
+      <div><span>Scope</span><b>3 clouds, 46 accounts</b></div>
+      <div><span>Status</span><b>Ready to build · 3 decisions open</b></div>
+      <div><span>Owner</span><b>Tributary product team</b></div>
+    </div>
+  </div>
+
+  <div class="verdict">
+    <span class="vbadge">Readiness</span>
+    <div>
+      <h3>Build can start now. Access requests are the long lead time.</h3>
+      <p>No agents, no network rewrites and no new identity system are required. The blockers are administrative: billing-level approval on each cloud, one production database, and an agreed owner for on-call. AI is deliberately out of scope for v1.</p>
+    </div>
+  </div>
+
+  <!-- 01 -->
+  <section>
+    <div class="sec-h"><span class="n">01</span><h2>Readiness at a glance</h2><span class="tag">12 checks</span></div>
+    <div class="score">
+      <div class="srow"><div><b>Azure access</b><small>Cost Management Reader + Monitoring Reader at MG scope</small></div><span class="pill ok">Ready</span></div>
+      <div class="srow"><div><b>AWS access</b><small>Payer account, CUR 2.0 export, cross-account role</small></div><span class="pill ok">Ready</span></div>
+      <div class="srow"><div><b>GCP access</b><small>Detailed billing export on; monitoring role missing on 2 projects</small></div><span class="pill warn">Partial</span></div>
+      <div class="srow"><div><b>Tagging</b><small>Project_Name 93% · Project_Owner 87% · End_Date 84%</small></div><span class="pill warn">Enforce</span></div>
+      <div class="srow"><div><b>Identity</b><small>Entra ID SSO with app roles, Conditional Access</small></div><span class="pill ok">Ready</span></div>
+      <div class="srow"><div><b>Hosting</b><small>Azure Container Apps, private endpoints, Key Vault</small></div><span class="pill ok">Decided</span></div>
+      <div class="srow"><div><b>Database</b><small>PostgreSQL Flexible Server + object landing zone</small></div><span class="pill ok">Specified</span></div>
+      <div class="srow"><div><b>Data model</b><small>FOCUS-normalised star schema, 9 tables</small></div><span class="pill ok">Specified</span></div>
+      <div class="srow"><div><b>AI / LLM</b><small>Deferred to phase 4; rules and native advisors first</small></div><span class="pill bad">Deferred</span></div>
+      <div class="srow"><div><b>Write-back</b><small>Ticket / Terraform PR by default; no direct mutation</small></div><span class="pill ok">Ready</span></div>
+      <div class="srow"><div><b>On-call owner</b><small>Nobody named for ingestion failures yet</small></div><span class="pill bad">Open</span></div>
+      <div class="srow"><div><b>Backup &amp; DR</b><small>Daily PITR, 35 days, quarterly restore test</small></div><span class="pill ok">Specified</span></div>
+    </div>
+    <div class="call blue"><b>Read this first.</b> The engineering is the small part. Nine of twelve checks are engineering decisions that are already made; three are organisational and need a name against them this week.</div>
+  </section>
+
+  <!-- 02 -->
+  <section>
+    <div class="sec-h"><span class="n">02</span><h2>System architecture</h2><span class="tag">Read-only by default</span></div>
+    <p class="lead">Three clouds publish billing files and metrics. A scheduler pulls them into a landing zone, normalises to one schema, scores recommendations, and serves a portal. Write actions only leave the system after a human approves them.</p>
+
+    <div class="fig">
+      <svg viewBox="0 0 760 330" role="img" aria-label="Architecture diagram: three clouds feed a landing zone, ingestion, warehouse and portal">
+        <defs>
+          <marker id="ar" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" fill="#6d7a87"/></marker>
+          <marker id="ar2" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" fill="#123a7a"/></marker>
+        </defs>
+        <!-- column labels -->
+        <text x="0" y="8" font-family="JetBrains Mono" font-size="7.5" fill="#6d7a87" letter-spacing="1.2">SOURCES</text>
+        <text x="188" y="8" font-family="JetBrains Mono" font-size="7.5" fill="#6d7a87" letter-spacing="1.2">LANDING</text>
+        <text x="330" y="8" font-family="JetBrains Mono" font-size="7.5" fill="#6d7a87" letter-spacing="1.2">PROCESS</text>
+        <text x="490" y="8" font-family="JetBrains Mono" font-size="7.5" fill="#6d7a87" letter-spacing="1.2">STORE</text>
+        <text x="644" y="8" font-family="JetBrains Mono" font-size="7.5" fill="#6d7a87" letter-spacing="1.2">SERVE</text>
+
+        <!-- sources -->
+        <g>
+          <rect x="0" y="20" width="140" height="52" rx="7" fill="#fff" stroke="#dde2e4"/>
+          <rect x="0" y="20" width="3" height="52" rx="1.5" fill="#1d5fbf"/>
+          <text x="14" y="38" font-family="Instrument Sans" font-size="9.5" font-weight="600" fill="#111820">Azure</text>
+          <text x="14" y="50" font-family="JetBrains Mono" font-size="7" fill="#6d7a87">Cost export → Blob</text>
+          <text x="14" y="61" font-family="JetBrains Mono" font-size="7" fill="#6d7a87">Monitor · Advisor · Graph</text>
+
+          <rect x="0" y="80" width="140" height="52" rx="7" fill="#fff" stroke="#dde2e4"/>
+          <rect x="0" y="80" width="3" height="52" rx="1.5" fill="#b06a00"/>
+          <text x="14" y="98" font-family="Instrument Sans" font-size="9.5" font-weight="600" fill="#111820">AWS</text>
+          <text x="14" y="110" font-family="JetBrains Mono" font-size="7" fill="#6d7a87">CUR 2.0 → S3</text>
+          <text x="14" y="121" font-family="JetBrains Mono" font-size="7" fill="#6d7a87">CloudWatch · Optimizer</text>
+
+          <rect x="0" y="140" width="140" height="52" rx="7" fill="#fff" stroke="#dde2e4"/>
+          <rect x="0" y="140" width="3" height="52" rx="1.5" fill="#0d7a52"/>
+          <text x="14" y="158" font-family="Instrument Sans" font-size="9.5" font-weight="600" fill="#111820">Google Cloud</text>
+          <text x="14" y="170" font-family="JetBrains Mono" font-size="7" fill="#6d7a87">Billing → BigQuery</text>
+          <text x="14" y="181" font-family="JetBrains Mono" font-size="7" fill="#6d7a87">Monitoring · Recommender</text>
+        </g>
+
+        <!-- landing -->
+        <g>
+          <rect x="176" y="52" width="112" height="108" rx="7" fill="#f6f8f7" stroke="#dde2e4" stroke-dasharray="3 3"/>
+          <text x="188" y="72" font-family="Instrument Sans" font-size="9.5" font-weight="600" fill="#111820">Landing zone</text>
+          <text x="188" y="86" font-family="JetBrains Mono" font-size="6.8" fill="#6d7a87">immutable raw files</text>
+          <text x="188" y="98" font-family="JetBrains Mono" font-size="6.8" fill="#6d7a87">hash manifest</text>
+          <text x="188" y="110" font-family="JetBrains Mono" font-size="6.8" fill="#6d7a87">30-day retention</text>
+          <text x="188" y="122" font-family="JetBrains Mono" font-size="6.8" fill="#6d7a87">replay on demand</text>
+          <text x="188" y="140" font-family="JetBrains Mono" font-size="6.8" fill="#123a7a">ADLS Gen2</text>
+        </g>
+
+        <!-- process -->
+        <g>
+          <rect x="318" y="20" width="146" height="52" rx="7" fill="#fff" stroke="#dde2e4"/>
+          <text x="332" y="38" font-family="Instrument Sans" font-size="9.5" font-weight="600" fill="#111820">Normaliser</text>
+          <text x="332" y="50" font-family="JetBrains Mono" font-size="6.8" fill="#6d7a87">→ FOCUS 1.x schema</text>
+          <text x="332" y="61" font-family="JetBrains Mono" font-size="6.8" fill="#6d7a87">tag map · dedupe</text>
+
+          <rect x="318" y="80" width="146" height="52" rx="7" fill="#fff" stroke="#dde2e4"/>
+          <text x="332" y="98" font-family="Instrument Sans" font-size="9.5" font-weight="600" fill="#111820">Rules engine</text>
+          <text x="332" y="110" font-family="JetBrains Mono" font-size="6.8" fill="#6d7a87">rightsize · idle · commit</text>
+          <text x="332" y="121" font-family="JetBrains Mono" font-size="6.8" fill="#6d7a87">+ 3 native advisors</text>
+
+          <rect x="318" y="140" width="146" height="52" rx="7" fill="#eef2fa" stroke="#123a7a"/>
+          <text x="332" y="158" font-family="Instrument Sans" font-size="9.5" font-weight="600" fill="#0b2550">Scheduler</text>
+          <text x="332" y="170" font-family="JetBrains Mono" font-size="6.8" fill="#25324b">billing 02:30 · metrics 15m</text>
+          <text x="332" y="181" font-family="JetBrains Mono" font-size="6.8" fill="#25324b">job ledger · retries</text>
+        </g>
+
+        <!-- store -->
+        <g>
+          <rect x="478" y="20" width="140" height="52" rx="7" fill="#fff" stroke="#dde2e4"/>
+          <text x="492" y="38" font-family="Instrument Sans" font-size="9.5" font-weight="600" fill="#111820">PostgreSQL</text>
+          <text x="492" y="50" font-family="JetBrains Mono" font-size="6.8" fill="#6d7a87">facts + dims, monthly</text>
+          <text x="492" y="61" font-family="JetBrains Mono" font-size="6.8" fill="#6d7a87">partitions, &lt; 50 GB</text>
+
+          <rect x="478" y="80" width="140" height="52" rx="7" fill="#e8f7cf" stroke="#8fd21f"/>
+          <text x="492" y="98" font-family="Instrument Sans" font-size="9.5" font-weight="600" fill="#22300f">Recommendations</text>
+          <text x="492" y="110" font-family="JetBrains Mono" font-size="6.8" fill="#33431d">evidence + saving</text>
+          <text x="492" y="121" font-family="JetBrains Mono" font-size="6.8" fill="#33431d">decision + audit trail</text>
+
+          <rect x="478" y="140" width="140" height="52" rx="7" fill="#fff" stroke="#dde2e4"/>
+          <text x="492" y="158" font-family="Instrument Sans" font-size="9.5" font-weight="600" fill="#111820">Key Vault</text>
+          <text x="492" y="170" font-family="JetBrains Mono" font-size="6.8" fill="#6d7a87">credentials, certs</text>
+          <text x="492" y="181" font-family="JetBrains Mono" font-size="6.8" fill="#6d7a87">managed identity only</text>
+        </g>
+
+        <!-- serve -->
+        <g>
+          <rect x="632" y="20" width="128" height="52" rx="7" fill="#fff" stroke="#dde2e4"/>
+          <text x="646" y="38" font-family="Instrument Sans" font-size="9.5" font-weight="600" fill="#111820">API</text>
+          <text x="646" y="50" font-family="JetBrains Mono" font-size="6.8" fill="#6d7a87">REST, project-scoped</text>
+          <text x="646" y="61" font-family="JetBrains Mono" font-size="6.8" fill="#6d7a87">role + scope enforced</text>
+
+          <rect x="632" y="80" width="128" height="52" rx="7" fill="#fff" stroke="#dde2e4"/>
+          <text x="646" y="98" font-family="Instrument Sans" font-size="9.5" font-weight="600" fill="#111820">Tributary portal</text>
+          <text x="646" y="110" font-family="JetBrains Mono" font-size="6.8" fill="#6d7a87">Entra ID SSO</text>
+          <text x="646" y="121" font-family="JetBrains Mono" font-size="6.8" fill="#6d7a87">6 views · reports</text>
+
+          <rect x="632" y="140" width="128" height="52" rx="7" fill="#fff" stroke="#dde2e4" stroke-dasharray="3 3"/>
+          <text x="646" y="158" font-family="Instrument Sans" font-size="9.5" font-weight="600" fill="#111820">Delivery</text>
+          <text x="646" y="170" font-family="JetBrains Mono" font-size="6.8" fill="#6d7a87">email · Teams · CSV</text>
+          <text x="646" y="181" font-family="JetBrains Mono" font-size="6.8" fill="#6d7a87">scheduled reports</text>
+        </g>
+
+        <!-- arrows -->
+        <g stroke="#6d7a87" stroke-width="1.2" fill="none" marker-end="url(#ar)">
+          <path d="M140 46h30V96h-30"/>
+          <path d="M140 106h30v0"/>
+          <path d="M140 166h30v-50"/>
+          <path d="M288 96h24"/>
+          <path d="M464 46h8V96h-8"/>
+          <path d="M464 106h8"/>
+          <path d="M464 166h8v-60"/>
+          <path d="M618 46h8"/>
+          <path d="M618 106h8"/>
+        </g>
+        <!-- scheduler down to process -->
+        <path d="M318 166h-10v-70h4" stroke="#123a7a" stroke-width="1.1" fill="none" stroke-dasharray="3 3" marker-end="url(#ar2)"/>
+
+        <!-- write-back row -->
+        <rect x="0" y="222" width="760" height="1" fill="#dde2e4"/>
+        <text x="0" y="242" font-family="JetBrains Mono" font-size="7.5" fill="#6d7a87" letter-spacing="1.2">WRITE PATH · ONLY AFTER A HUMAN APPROVES</text>
+        <g>
+          <rect x="0" y="252" width="150" height="46" rx="7" fill="#fff" stroke="#dde2e4"/>
+          <text x="14" y="270" font-family="Instrument Sans" font-size="9" font-weight="600" fill="#111820">Approver</text>
+          <text x="14" y="282" font-family="JetBrains Mono" font-size="6.6" fill="#6d7a87">role Tributary.Approver</text>
+
+          <rect x="188" y="252" width="150" height="46" rx="7" fill="#fff" stroke="#dde2e4"/>
+          <text x="202" y="270" font-family="Instrument Sans" font-size="9" font-weight="600" fill="#111820">Change queue</text>
+          <text x="202" y="282" font-family="JetBrains Mono" font-size="6.6" fill="#6d7a87">who · what · why · when</text>
+
+          <rect x="376" y="252" width="150" height="46" rx="7" fill="#fff" stroke="#dde2e4"/>
+          <text x="390" y="270" font-family="Instrument Sans" font-size="9" font-weight="600" fill="#111820">Ticket / Terraform PR</text>
+          <text x="390" y="282" font-family="JetBrains Mono" font-size="6.6" fill="#6d7a87">reviewed by project owner</text>
+
+          <rect x="564" y="252" width="150" height="46" rx="7" fill="#fff" stroke="#dde2e4"/>
+          <text x="578" y="270" font-family="Instrument Sans" font-size="9" font-weight="600" fill="#111820">Cloud change</text>
+          <text x="578" y="282" font-family="JetBrains Mono" font-size="6.6" fill="#6d7a87">narrow, opt-in, audited</text>
+        </g>
+        <g stroke="#123a7a" stroke-width="1.2" fill="none" marker-end="url(#ar2)">
+          <path d="M150 275h28"/><path d="M338 275h28"/><path d="M526 275h28"/>
+        </g>
+      </svg>
+      <div class="cap"><b>Figure 1.</b> Read path (top) and the only permitted write path (bottom). No component holds write credentials to workloads by default.</div>
+    </div>
+
+    <h4>Why this shape</h4>
+    <div class="cols">
+      <div>
+        <p><strong>Pull, don't push.</strong> Every cloud already publishes billing data to storage. Reading it costs nothing and can't affect a running workload — the strongest security story for a finance-adjacent tool.</p>
+        <p><strong>Raw first, transform second.</strong> Keeping the original files means a parser bug is a re-run, not a data loss incident.</p>
+      </div>
+      <div>
+        <p><strong>One schema.</strong> FOCUS 1.x is the open billing standard. Normalising once means every screen and report reads one table shape.</p>
+        <p><strong>Evidence stored with every recommendation.</strong> Audit asks "why $4,820?" — the answer is a row, not a model's opinion.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- 03 -->
+  <section>
+    <div class="sec-h"><span class="n">03</span><h2>Integrating the three clouds</h2><span class="tag">Read-only</span></div>
+    <p class="lead">Each cloud needs the same three things: a billing export switched on, a read-only identity, and a metrics reader. Nothing is installed inside Changepond's workloads.</p>
+
+    <table>
+      <thead><tr><th style="width:15%">Cloud</th><th style="width:26%">Billing source</th><th style="width:27%">Utilisation source</th><th>Identity &amp; scope</th></tr></thead>
+      <tbody>
+        <tr><td><b>Azure</b></td><td>Cost Management <b>export</b> (amortised / FOCUS) → storage container, daily</td><td>Azure Monitor Metrics, Azure Advisor, Resource Graph for tags</td><td>Entra app with certificate. Cost Management Reader + Monitoring Reader at <b>management group</b></td></tr>
+        <tr><td><b>AWS</b></td><td><b>CUR 2.0</b> Data Export, hourly Parquet → S3 in the payer account</td><td>CloudWatch, Compute Optimizer, Resource Groups Tagging API</td><td>IAM role <code>TributaryReadOnly</code> with ExternalId, StackSet across member accounts</td></tr>
+        <tr><td><b>Google Cloud</b></td><td>Billing export to <b>BigQuery</b>, detailed usage cost enabled</td><td>Cloud Monitoring, Recommender, Cloud Asset Inventory</td><td>Service account via workload identity federation; org-level viewer roles</td></tr>
+      </tbody>
+    </table>
+
+    <h4>Permissions requested, in full</h4>
+    <table>
+      <thead><tr><th style="width:22%">Capability</th><th style="width:26%">Azure</th><th style="width:26%">AWS</th><th>Google Cloud</th></tr></thead>
+      <tbody>
+        <tr><td>Read billing</td><td class="mono">Microsoft.CostManagement/exports/read</td><td class="mono">s3:GetObject on CUR bucket</td><td class="mono">roles/bigquery.dataViewer</td></tr>
+        <tr><td>Read metrics</td><td class="mono">Microsoft.Insights/metrics/read</td><td class="mono">cloudwatch:GetMetricData</td><td class="mono">roles/monitoring.viewer</td></tr>
+        <tr><td>Read inventory &amp; tags</td><td class="mono">Microsoft.Resources/resources/read</td><td class="mono">tag:GetResources</td><td class="mono">roles/cloudasset.viewer</td></tr>
+        <tr><td>Native sizing advice</td><td class="mono">Microsoft.Advisor/recommendations/read</td><td class="mono">compute-optimizer:Get*</td><td class="mono">roles/recommender.viewer</td></tr>
+        <tr><td>Cost Explorer queries</td><td class="mono">Microsoft.CostManagement/query/action</td><td class="mono">ce:GetCostAndUsage</td><td class="mono">billing.viewer</td></tr>
+        <tr><td><b>Write tags (phase 3)</b></td><td class="mono">Tag Contributor</td><td class="mono">tag:TagResources</td><td class="mono">resourcemanager.tagUser</td></tr>
+      </tbody>
+    </table>
+    <div class="call grey"><b>Deliberately not requested:</b> no <code>Owner</code>, no <code>Contributor</code> on resources, no <code>iam:*</code>, no secret or key read, no data-plane access to customer content. The write-tag role is the only exception and is granted per project, not org-wide.</div>
+
+    <div class="cols">
+      <div>
+        <h4>Gotchas we already hit</h4>
+        <p><b>Azure CSP tenants.</b> If any subscription is partner-managed, the billing-account export isn't accessible. Fall back to the Consumption API per subscription, or request the export from the partner.</p>
+        <p><b>AWS Cost Explorer billing.</b> The API charges per request. Use the S3 export for bulk and the API only for small on-demand queries.</p>
+        <p><b>Compute Optimizer needs opt-in</b> and produces nothing for the first 24 hours.</p>
+      </div>
+      <div>
+        <h4 style="margin-top:0">&nbsp;</h4>
+        <p><b>GCP detailed export.</b> Without resource-level detail you only get service totals — rightsizing becomes impossible. Confirm it's on before phase 2.</p>
+        <p><b>GCP label case.</b> Labels must be lowercase. Map <code>project_name</code>, <code>project_owner</code>, <code>end_date</code> at ingestion so the rest of the system sees one spelling.</p>
+        <p><b>No backfill.</b> BigQuery billing export starts when enabled. Request a backfill if you want history.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- 04 -->
+  <section>
+    <div class="sec-h"><span class="n">04</span><h2>Database: yes, one is needed</h2><span class="tag">PostgreSQL</span></div>
+    <p class="lead">Three storage layers, one real decision. Volume is far smaller than teams expect: 46 accounts at a few million billing rows a month is under 50 GB after two years, once aggregated daily.</p>
+
+    <table>
+      <thead><tr><th style="width:22%">Layer</th><th style="width:26%">Technology</th><th>Why</th></tr></thead>
+      <tbody>
+        <tr><td><b>Raw landing</b></td><td class="mono">ADLS Gen2 (or S3)</td><td>Billing files exactly as produced. Immutable, hash-tracked, replayable. Source of truth for audit.</td></tr>
+        <tr><td><b>Warehouse</b></td><td class="mono">Azure DB for PostgreSQL 16</td><td>Facts and dimensions, monthly partitions. One instance handles this comfortably for 2–3 years.</td></tr>
+        <tr><td><b>Cache</b></td><td class="mono">In-process / Redis</td><td>Only if dashboards feel slow. Skip until measured.</td></tr>
+      </tbody>
+    </table>
+
+    <h4>Schema</h4>
+    <pre><span class="c">-- dimensions</span>
+<span class="k">dim_project</span>          project_name PK, owner, end_date, end_date_history jsonb, cost_centre
+<span class="k">dim_resource</span>         resource_id PK, cloud, type, region, state, first_seen, last_seen
+<span class="k">bridge_tag</span>           resource_id, tag_key, tag_value          <span class="c">-- normalised, case-folded</span>
+<span class="k">dim_user</span>             entra_object_id PK, email, role, project_scope[]
+
+<span class="c">-- facts (monthly partitions)</span>
+<span class="k">fact_cost_daily</span>      date, resource_id, provider, service_category, billed_cost, effective_cost
+<span class="k">fact_metric_hourly</span>   hour, resource_id, cpu_pct, mem_pct, requests, errors, latency_p95
+<span class="k">fact_recommendation</span>  id, rule_id, resource_id, monthly_saving, risk, evidence jsonb, status
+<span class="k">fact_approval</span>        recommendation_id, decided_by, decided_at, outcome, ticket_ref
+<span class="k">fact_audit</span>           at, actor, action, entity, before jsonb, after jsonb
+
+<span class="c">-- operations</span>
+<span class="k">job_run</span>              job, started_at, finished_at, source_watermark, rows, status, error</pre>
+    <div class="call"><b>Why not Fabric, Databricks or BigQuery?</b> Use them if they're already the company standard — matching the house style beats any preference. What you don't need at this volume is a graph database, a vector database, or Kafka. Anything that adds an on-call rota before 100 users is premature.</div>
+  </section>
+
+  <!-- 05 -->
+  <section>
+    <div class="sec-h"><span class="n">05</span><h2>AI: not in version one</h2><span class="tag">Deferred to phase 4</span></div>
+    <p class="lead">Recommendations — rightsize this, schedule that, buy commitments here — are deterministic arithmetic. We already have three free, audited sources of truth. A language model adds no accuracy, but it does add a failure mode: a confident wrong number where money is decided.</p>
+
+    <div class="cols">
+      <div>
+        <h4>What we use instead</h4>
+        <p>Rules with stored evidence, plus <b>Azure Advisor</b>, <b>AWS Compute Optimizer</b> and <b>GCP Recommender</b>. Every recommendation carries its inputs so finance and audit can re-derive the number.</p>
+        <h4>Where AI earns its place later</h4>
+        <p>Ask-in-English over the warehouse, plain-language explanations for project owners, anomaly and post-incident summaries, and drafting report commentary. Not scoring, not saving calculations.</p>
+      </div>
+      <div>
+        <h4>Guardrails before it ships</h4>
+        <p>The model <b>retrieves</b> figures from a read-only view and never computes them. It sees aggregates, never raw bills. Every prompt and answer is logged. It runs in Changepond's own tenant through a private endpoint. It's evaluated against a fixed question set before anyone sees it.</p>
+        <div class="call blue"><b>Cost is not the constraint.</b> Trust is. This tool decides where budget goes; an unexplainable answer costs more than it saves.</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 06 -->
+  <section>
+    <div class="sec-h"><span class="n">06</span><h2>How it runs in production</h2><span class="tag">Daily rhythm</span></div>
+
+    <table>
+      <thead><tr><th style="width:14%" class="nowrap">Time (IST)</th><th style="width:22%">Job</th><th>What happens</th></tr></thead>
+      <tbody>
+        <tr><td class="mono">02:00</td><td>Clouds publish</td><td>Azure, AWS and Google Cloud finish writing the previous day's billing files.</td></tr>
+        <tr><td class="mono">02:30</td><td>Ingest</td><td>New files only, tracked by hash. Immutable copy to the landing zone. Re-runs are always safe.</td></tr>
+        <tr><td class="mono">03:00</td><td>Normalise</td><td>Parse to FOCUS, join to resource IDs and normalised tags, aggregate to daily facts.</td></tr>
+        <tr><td class="mono">03:15</td><td>Score</td><td>Rules plus the three native advisors. Each output stores its evidence and monthly saving.</td></tr>
+        <tr><td class="mono">06:00</td><td>Publish</td><td>Portal "last sync" moves. Finance sees updated numbers before the working day.</td></tr>
+        <tr><td class="mono">every 15m</td><td>Metrics</td><td>Monitor, CloudWatch and Cloud Monitoring, rolled up to hourly facts.</td></tr>
+      </tbody>
+    </table>
+
+    <h4>Freshness contract</h4>
+    <table>
+      <thead><tr><th style="width:26%">Source</th><th style="width:22%">Expected by</th><th style="width:24%">Alert if stale</th><th>Fallback</th></tr></thead>
+      <tbody>
+        <tr><td>Azure cost export</td><td class="mono">02:30</td><td class="mono">26 h</td><td>Consumption API, mark as partial</td></tr>
+        <tr><td>AWS CUR</td><td class="mono">03:00</td><td class="mono">26 h</td><td>Cost Explorer for the missing day</td></tr>
+        <tr><td>GCP billing</td><td class="mono">04:00</td><td class="mono">48 h</td><td>Billing API; show an estimate banner</td></tr>
+        <tr><td>Metrics</td><td class="mono">continuous</td><td class="mono">90 min</td><td>Last known value, flagged in the UI</td></tr>
+      </tbody>
+    </table>
+    <div class="call"><b>The failure that actually bites is silent staleness.</b> An expired credential or a stopped export, and the portal quietly shows old numbers. A freshness check on the "last sync" badge is the highest-value alert in the whole system.</div>
+  </section>
+
+  <!-- 07 -->
+  <section>
+    <div class="sec-h"><span class="n">07</span><h2>Security and access</h2><span class="tag">Least privilege</span></div>
+    <div class="cols">
+      <div>
+        <h4>Identity</h4>
+        <p>Entra ID single sign-on with Conditional Access. Three app roles: <code>Tributary.Viewer</code>, <code>Tributary.Approver</code>, <code>Tributary.Admin</code>. Security groups grant roles, so joiners and leavers follow the existing HR process.</p>
+        <h4>Scoping</h4>
+        <p>A project owner sees only resources tagged with their <code>Project_Name</code>. This is enforced in the <b>API</b>, not the interface — hiding a column is not access control.</p>
+      </div>
+      <div>
+        <h4>Secrets</h4>
+        <p>No client secrets or JSON keys wherever federation is available. Everything else lives in Key Vault and is read through the app's managed identity. Certificates rotate on a schedule that can be shown to an auditor.</p>
+        <h4>Data handling</h4>
+        <p>Postgres and storage on private endpoints only. Encryption at rest and in transit. Daily point-in-time restore, 35 days, with a quarterly restore test that has an owner and a date.</p>
+      </div>
+    </div>
+    <div class="call grey"><b>Audit answer, prepared in advance:</b> "Which systems read our billing data, with what permission, and who approved it?" — three roles, one role definition per cloud, one approval entry in the access log. Nothing else touches the data.</div>
+  </section>
+
+  <!-- 08 -->
+  <section>
+    <div class="sec-h"><span class="n">08</span><h2>Risks and mitigations</h2><span class="tag">Top six</span></div>
+    <table>
+      <thead><tr><th style="width:24%">Risk</th><th style="width:10%">Impact</th><th>Mitigation</th></tr></thead>
+      <tbody>
+        <tr><td><b>Silent staleness</b> — dashboard shows old numbers</td><td><span class="pill bad">High</span></td><td>Freshness contract above; alert at 26 h; "partial data" banner rather than a clean-looking chart.</td></tr>
+        <tr><td><b>Schema drift</b> in cloud exports</td><td><span class="pill bad">High</span></td><td>Contract tests per parser, pinned column sets, fail loudly instead of loading zeros.</td></tr>
+        <tr><td><b>Tag quality</b> — untagged spend is invisible</td><td><span class="pill warn">Medium</span></td><td>Inventory page with missing-tag filter; enforcement via Azure Policy deny, AWS tag policies + SCP, GCP org policy.</td></tr>
+        <tr><td><b>API throttling</b> during inventory sweeps</td><td><span class="pill warn">Medium</span></td><td>Queued jobs with backoff, per-cloud concurrency caps, incremental sync instead of full sweeps.</td></tr>
+        <tr><td><b>Permission creep</b> over time</td><td><span class="pill warn">Medium</span></td><td>Read-only roles in code, quarterly access review, write-tag role granted per project and time-boxed through PIM.</td></tr>
+        <tr><td><b>No owner for failures</b></td><td><span class="pill bad">High</span></td><td>Named on-call for ingestion with a one-page runbook: retry, replay, fallback to API, declare partial.</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <!-- 09 -->
+  <section>
+    <div class="sec-h"><span class="n">09</span><h2>Rollout plan</h2><span class="tag">4 phases · ~14 weeks</span></div>
+
+    <div class="phase">
+      <div class="lbl"><div class="p">Phase 1</div><div class="w">3–4 weeks</div></div>
+      <div>
+        <h4>Prove the numbers</h4>
+        <ul>
+          <li>Azure + AWS billing ingest, FOCUS normalisation, project showback</li>
+          <li>Overview dashboard and the tag inventory</li>
+          <li>Entra ID SSO, three roles, audit log</li>
+        </ul>
+        <div class="exit">Exit: finance agrees the month-to-date total within 1% of the cloud invoices.</div>
+      </div>
+    </div>
+    <div class="phase">
+      <div class="lbl"><div class="p">Phase 2</div><div class="w">4–6 weeks</div></div>
+      <div>
+        <h4>Add Google Cloud and the actions</h4>
+        <ul>
+          <li>GCP billing export, inventory and label mapping</li>
+          <li>Rules engine plus the three native advisors</li>
+          <li>Recommendations page, approvals routed to tickets</li>
+        </ul>
+        <div class="exit">Exit: the first approved recommendation is delivered and verified in the invoice.</div>
+      </div>
+    </div>
+    <div class="phase">
+      <div class="lbl"><div class="p">Phase 3</div><div class="w">3 weeks</div></div>
+      <div>
+        <h4>Reporting and enforcement</h4>
+        <ul>
+          <li>Scheduled reports, CSV and PDF delivery</li>
+          <li>Tag enforcement policies switched from audit to deny</li>
+          <li>Service health view wired to real monitors</li>
+        </ul>
+        <div class="exit">Exit: monthly leadership pack is generated, not assembled.</div>
+      </div>
+    </div>
+    <div class="phase">
+      <div class="lbl"><div class="p">Phase 4</div><div class="w">Later</div></div>
+      <div>
+        <h4>Guarded automation, then assistive AI</h4>
+        <ul>
+          <li>Narrow auto-remediation: non-prod resize, unattached disk cleanup, in a maintenance window</li>
+          <li>Ask-in-English assistant over the warehouse, read-only</li>
+        </ul>
+        <div class="exit">Exit: every automated change is reversible and reported in the same audit trail as manual ones.</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 10 -->
+  <section>
+    <div class="sec-h"><span class="n">10</span><h2>What we need to proceed</h2><span class="tag">Decisions</span></div>
+    <div class="dec">
+      <div><span class="n">01</span><span>Approve <b>billing-level read access</b> on Azure, AWS and GCP — the long lead item</span><em>Cloud platform leads</em></div>
+      <div><span class="n">02</span><span>Confirm <b>no CSP or reseller</b> sits in front of any subscription or account</span><em>Finance · procurement</em></div>
+      <div><span class="n">03</span><span>Provide a <b>production Postgres</b> instance (or approve one) and an ADLS container</span><em>Data platform</em></div>
+      <div><span class="n">04</span><span>Name an <b>on-call owner</b> for ingestion failures</span><em>Cloud CoE</em></div>
+      <div><span class="n">05</span><span>Approve the <b>tag naming</b> and stick to it: Project_Name, Project_Owner, End_Date</span><em>Finance · delivery</em></div>
+      <div><span class="n">06</span><span>Agree the <b>default write path</b>: ticket and Terraform PR, not direct mutation</span><em>IT Security</em></div>
+    </div>
+
+    <h4>Immediate checklist</h4>
+    <div class="chk">
+      <div><i class="done"></i>Data model and schema defined</div>
+      <div><i class="done"></i>Identity model agreed (Entra ID, 3 roles)</div>
+      <div><i></i>Azure export created and confirmed arriving</div>
+      <div><i></i>AWS CUR 2.0 enabled in the payer account</div>
+      <div><i></i>GCP detailed billing export confirmed</div>
+      <div><i></i>Cross-account role and service account created</div>
+      <div><i></i>Landing zone container provisioned</div>
+      <div><i></i>Postgres instance and backup policy live</div>
+      <div><i></i>Freshness alert configured</div>
+      <div><i></i>Runbook written and on-call named</div>
+    </div>
+  </section>
+
+  <footer>
+    <span>Changepond Technologies · Cloud CoE</span>
+    <span>Tributary v1.0 · Internal use only</span>
+  </footer>
+</div>
+</body>
+</html>

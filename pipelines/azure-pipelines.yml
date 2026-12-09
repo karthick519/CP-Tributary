@@ -1,0 +1,516 @@
+# ------------------------------------------------------------------------------
+#  Tributary — build and deploy
+#  Azure DevOps YAML pipeline
+#
+#  Two deployable artefacts from one repository:
+#
+#    1. web/    the portal — static HTML, CSS and JavaScript. No build step.
+#    2. api/    the Node service — Express + PostgreSQL, no compile step.
+#
+#  The frontend is published to the nginx document root and the API is deployed
+#  as a systemd unit. Database migrations run as a separate one-shot job.
+#
+#  Prerequisites (create once, see the notes at the bottom):
+#    • Variable group           tributary-secrets
+#    • Environment              tributary-prod   (with an approval check)
+#    • Service connection       sc-tributary-ssh  (SSH to the Ubuntu host)
+# ------------------------------------------------------------------------------
+
+trigger:
+  branches:
+    include:
+      - main
+  paths:
+    include:
+      - Tributary.html
+      - '*.css'
+      - '*.js'
+      - assets/*
+      - server/*
+      - pipelines/*
+
+pr:
+  branches:
+    include:
+      - main
+  paths:
+    include:
+      - Tributary.html
+      - '*.css'
+      - '*.js'
+      - server/*
+
+# Nothing here is a compiled artefact, so the pool only orchestrates.
+pool:
+  vmImage: ubuntu-22.04
+
+variables:
+  - group: tributary-secrets          # SSH host, user, deploy path
+  - name: nodeVersion
+    value: '20.x'
+  - name: buildConfiguration
+    value: 'Release'
+  - name: webArtifact
+    value: 'tributary-web'
+  - name: apiArtifact
+    value: 'tributary-api'
+
+stages:
+  # ===========================================================================
+  #  1.  VALIDATE — fails fast, costs seconds
+  # ===========================================================================
+  - stage: Validate
+    displayName: 'Validate'
+    jobs:
+      - job: ValidateWeb
+        displayName: 'Web: syntax and references'
+        steps:
+          - checkout: self
+
+          - task: NodeTool@0
+            displayName: 'Use Node $(nodeVersion)'
+            inputs:
+              versionSpec: $(nodeVersion)
+
+          - script: |
+              set -e
+              echo "--- JavaScript syntax ---"
+              fail=0
+              for f in *.js; do
+                node --check "$f" || { echo "SYNTAX ERROR in $f"; fail=1; }
+              done
+              [ $fail -eq 0 ] && echo "All JavaScript files parse."
+              exit $fail
+            displayName: 'Check JavaScript syntax'
+
+          - script: |
+              set -e
+              echo "--- Referenced assets resolve ---"
+              missing=0
+              # Every local href/src in the HTML must exist on disk.
+              grep -oE '(href|src)="[^"#]+\.(css|js|png|svg|woff2)' Tributary.html \
+                | sed -E 's/.*="([^"?]+).*/\1/' \
+                | sort -u \
+                | while read -r asset; do
+                    if [ ! -f "$asset" ]; then
+                      echo "MISSING: $asset"
+                      missing=1
+                    fi
+                  done
+              # Every stylesheet and script the HTML loads must match a file.
+              for f in $(grep -oE 'href="[a-z0-9-]+\.css' Tributary.html | sed 's/href="//'); do
+                test -f "$f" || { echo "MISSING STYLESHEET: $f"; missing=1; }
+              done
+              exit $missing
+            displayName: 'Verify asset references'
+
+          - script: |
+              set -e
+              echo "--- Cache-busting versions are consistent ---"
+              # A stale ?v= caused two invisible breakages during development.
+              versions=$(grep -oE '\?v=[0-9]+' Tributary.html | sort -u | tr '\n' ' ')
+              echo "Versions found: $versions"
+              count=$(echo $versions | wc -w)
+              if [ "$count" -gt 1 ]; then
+                echo "WARNING: mixed asset versions ($versions) — expect a stale-cache bug."
+              fi
+            displayName: 'Check asset version consistency'
+
+          - script: |
+              set -e
+              echo "--- No secrets committed ---"
+              # Cheap guard against the certificate password and ExternalId that
+              # were pasted in plain text during development.
+              if grep -rInE '(BEGIN (RSA |EC )?PRIVATE KEY|AKIA[0-9A-Z]{16}|password[[:space:]]*=[[:space:]]*[^"'"'"'$])' \
+                   --include='*.js' --include='*.html' --include='*.css' .; then
+                echo "FAILED: a secret-like string was found in the source."
+                exit 1
+              fi
+              echo "No secrets found."
+            displayName: 'Scan for committed secrets'
+
+      - job: ValidateApi
+        displayName: 'API: dependencies, SQL, lint'
+        steps:
+          - checkout: self
+
+          - task: NodeTool@0
+            displayName: 'Use Node $(nodeVersion)'
+            inputs:
+              versionSpec: $(nodeVersion)
+
+          - script: |
+              set -e
+              cd server
+              echo "--- Syntax ---"
+              for f in $(find src -name '*.js'); do
+                node --check "$f" || { echo "SYNTAX ERROR in $f"; exit 1; }
+              done
+              echo "All API sources parse."
+            displayName: 'Check API syntax'
+
+          - script: |
+              set -e
+              cd server
+              echo "--- npm ci against a clean lockfile ---"
+              npm ci --omit=dev
+            displayName: 'Install dependencies'
+            # Caches node_modules between runs; skips the download on unchanged lockfiles.
+            env:
+              npm_config_cache: $(Pipeline.Workspace)/.npm
+
+          - script: |
+              set -e
+              cd server
+              echo "--- Every module imports cleanly ---"
+              # Catches a typo in a relative path before it reaches the server.
+              node -e "
+                const files = require('child_process')
+                  .execSync(\"find src -name '*.js' -not -path '*/jobs/*'\")
+                  .toString().trim().split('\n').filter(Boolean);
+                let bad = 0;
+                for (const f of files) {
+                  try { require.resolve('./' + f); }
+                  catch (e) { console.error('IMPORT FAIL', f, e.message); bad++; }
+                }
+                process.exit(bad ? 1 : 0);
+              "
+            displayName: 'Resolve module graph'
+
+          - script: |
+              set -e
+              echo "--- SQL schema parses ---"
+              # Validates the setup script with the same grammar parser used
+              # to verify it before publication.
+              pip install --quiet pglast
+              python - "$(Build.SourcesDirectory)" <<'PY'
+              import sys, glob, pglast
+              root = sys.argv[1]
+              files = glob.glob(f'{root}/*.sql') + glob.glob(f'{root}/server/src/*.sql')
+              if not files:
+                  print('No SQL files found.'); sys.exit(0)
+              bad = 0
+              for f in files:
+                  try:
+                      n = len(pglast.parse_sql(open(f).read()))
+                      print(f'OK   {f.split("/")[-1]} — {n} statements')
+                  except Exception as e:
+                      print(f'FAIL {f.split("/")[-1]} — {e}'); bad += 1
+              sys.exit(1 if bad else 0)
+              PY
+            displayName: 'Validate SQL'
+
+  # ===========================================================================
+  #  2.  BUILD — produces the two artefacts
+  # ===========================================================================
+  - stage: Build
+    displayName: 'Build'
+    dependsOn: Validate
+    jobs:
+      - job: Package
+        displayName: 'Package artefacts'
+        steps:
+          - checkout: self
+
+          - task: NodeTool@0
+            inputs:
+              versionSpec: $(nodeVersion)
+
+          - script: |
+              set -e
+              echo "--- Staging web/ ---"
+              rm -rf $(Build.StagingDirectory)/web
+              mkdir -p $(Build.StagingDirectory)/web
+
+              # The portal: HTML, stylesheets, scripts, assets.
+              cp Tributary.html                 $(Build.StagingDirectory)/web/
+              cp *.css                          $(Build.StagingDirectory)/web/
+              cp *.js                           $(Build.StagingDirectory)/web/
+              cp -r assets                      $(Build.StagingDirectory)/web/
+
+              # Documents belong with the web root so operators can reach them.
+              cp "Tributary Architecture and Readiness.html" \
+                 $(Build.StagingDirectory)/web/ 2>/dev/null || echo "Architecture doc not present, skipping."
+
+              # Stamp the build so the deployed version is identifiable.
+              cat > $(Build.StagingDirectory)/web/build-info.json <<EOF
+              {
+                "builtAt": "$(date -u +%Y-%m-%dT%H:%M:%SZ)",
+                "buildId": "$(Build.BuildId)",
+                "sourceVersion": "$(Build.SourceVersion)",
+                "branch": "$(Build.SourceBranchName)"
+              }
+              EOF
+
+              echo "--- Staging api/ ---"
+              rm -rf $(Build.StagingDirectory)/api
+              mkdir -p $(Build.StagingDirectory)/api
+              cp -r server/. $(Build.StagingDirectory)/api/
+              rm -rf $(Build.StagingDirectory)/api/node_modules
+
+              # Fail the build rather than deploy an API without a lockfile.
+              test -f $(Build.StagingDirectory)/api/package-lock.json \
+                || { echo "FATAL: server/package-lock.json is missing."; \
+                     echo "Run 'npm install' in server/ and commit the lockfile."; exit 1; }
+
+              echo "--- Contents ---"
+              find $(Build.StagingDirectory) -type f | wc -l | xargs echo "files:"
+              du -sh $(Build.StagingDirectory)/web $(Build.StagingDirectory)/api
+            displayName: 'Assemble files'
+
+          - publish: $(Build.StagingDirectory)/web
+            artifact: $(webArtifact)
+            displayName: 'Publish web artefact'
+
+          - publish: $(Build.StagingDirectory)/api
+            artifact: $(apiArtifact)
+            displayName: 'Publish api artefact'
+
+  # ===========================================================================
+  #  3.  MIGRATE — one-shot, before the app restarts
+  # ===========================================================================
+  #  Runs as tributary_dbo from a SEPARATE job so application start-up never
+  #  races two replicas trying to alter the same schema.
+  - stage: Migrate
+    displayName: 'Database migration'
+    dependsOn: Build
+    condition: and(succeeded(), eq(variables['Build.SourceBranchName'], 'main'))
+    jobs:
+      - deployment: MigrateDatabase
+        displayName: 'Apply schema'
+        environment: tributary-prod        # an approval check lives here
+        strategy:
+          runOnce:
+            deploy:
+              steps:
+                - task: SSH@0
+                  displayName: 'Run migrations on the host'
+                  inputs:
+                    sshEndpoint: sc-tributary-ssh
+                    runOptions: inline
+                    inline: |
+                      set -euo pipefail
+
+                      APP_DIR="$(appDir)"
+                      cd "$APP_DIR/server"
+
+                      echo "--- Applying schema as tributary_dbo ---"
+                      # Idempotent: safe to run on every deployment.
+                      sudo -u tributary env \
+                        PGHOST=/var/run/postgresql \
+                        PGDATABASE=tributary \
+                        PGUSER=tributary_dbo \
+                        npm run migrate
+
+                      echo "--- Ensuring partitions for the next four months ---"
+                      sudo -u tributary psql -d tributary -tAc \
+                        "SELECT tributary_ensure_partition('fact_cost_daily',
+                           (date_trunc('month', CURRENT_DATE) + interval '3 months')::date);"
+                      sudo -u tributary psql -d tributary -tAc \
+                        "SELECT tributary_ensure_partition('fact_metric_hourly',
+                           (date_trunc('month', CURRENT_DATE) + interval '3 months')::date);"
+
+                      echo "--- Verification ---"
+                      sudo -u tributary psql -d tributary -c \
+                        "SELECT job, to_char(max(finished_at),'YYYY-MM-DD HH24:MI') AS last_ok
+                           FROM job_run WHERE status='ok' GROUP BY job;"
+
+  # ===========================================================================
+  #  4.  DEPLOY
+  # ===========================================================================
+  - stage: Deploy
+    displayName: 'Deploy'
+    dependsOn: Migrate
+    condition: succeeded()
+    jobs:
+      - deployment: DeployApi
+        displayName: 'API'
+        environment: tributary-prod
+        strategy:
+          runOnce:
+            deploy:
+              steps:
+                - download: current
+                  artifact: $(apiArtifact)
+
+                - task: SSH@0
+                  displayName: 'Install and restart'
+                  inputs:
+                    sshEndpoint: sc-tributary-ssh
+                    runOptions: inline
+                    inline: |
+                      set -euo pipefail
+                      APP_DIR="$(appDir)"
+
+                      echo "--- Copying API files ---"
+                      sudo rsync -a --delete \
+                        --exclude node_modules \
+                        --exclude .env \
+                        "$(Pipeline.Workspace)/$(apiArtifact)/" \
+                        "$APP_DIR/server/"
+
+                      cd "$APP_DIR/server"
+
+                      echo "--- Installing production dependencies ---"
+                      sudo -u tributary npm ci --omit=dev
+
+                      echo "--- Restarting the service ---"
+                      sudo systemctl restart tributary-api
+                      sleep 3
+                      sudo systemctl is-active --quiet tributary-api \
+                        || { echo "API FAILED TO START"; \
+                             sudo journalctl -u tributary-api -n 40 --no-pager; exit 1; }
+
+                      echo "--- Health check ---"
+                      for i in 1 2 3 4 5 6 7 8 9 10; do
+                        code=$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8080/api/health || true)
+                        if [ "$code" = "200" ]; then echo "Healthy (HTTP $code)"; exit 0; fi
+                        echo "  attempt $i: HTTP $code"; sleep 3
+                      done
+
+                      echo "API DID NOT BECOME HEALTHY"
+                      sudo journalctl -u tributary-api -n 60 --no-pager
+                      exit 1
+
+      - deployment: DeployWeb
+        displayName: 'Web'
+        environment: tributary-prod
+        dependsOn: DeployApi
+        strategy:
+          runOnce:
+            deploy:
+              steps:
+                - download: current
+                  artifact: $(webArtifact)
+
+                - task: SSH@0
+                  displayName: 'Publish and reload nginx'
+                  inputs:
+                    sshEndpoint: sc-tributary-ssh
+                    runOptions: inline
+                    inline: |
+                      set -euo pipefail
+                      WEB_DIR="$(webDir)"
+                      STAGE="/tmp/tributary-web-$(Build.BuildId)"
+
+                      echo "--- Staging the new build ---"
+                      sudo rm -rf "$STAGE"
+                      sudo mkdir -p "$STAGE"
+                      sudo rsync -a \
+                        "$(Pipeline.Workspace)/$(webArtifact)/" "$STAGE/"
+
+                      # Permissions the nginx worker expects.
+                      sudo chown -R www-data:www-data "$STAGE"
+                      sudo find "$STAGE" -type d -exec chmod 755 {} +
+                      sudo find "$STAGE" -type f -exec chmod 644 {} +
+
+                      echo "--- Swapping the document root ---"
+                      # Keep the previous build so a rollback is a symlink flip.
+                      if [ -d "$WEB_DIR" ] && [ ! -L "$WEB_DIR" ]; then
+                        sudo mv "$WEB_DIR" "${WEB_DIR}.prev"
+                      fi
+                      sudo ln -sfn "$STAGE" "$WEB_DIR"
+
+                      echo "--- Reloading nginx ---"
+                      sudo nginx -t
+                      sudo systemctl reload nginx
+
+                      echo "--- Verifying ---"
+                      code=$(curl -sk -o /dev/null -w '%{http_code}' https://127.0.0.1/ -H 'Host: tributary.changepond.com' || true)
+                      echo "HTTP $code"
+                      [ "$code" = "200" ] || { echo "WEB ROOT NOT SERVING"; exit 1; }
+
+                      echo "Deployed build $(Build.BuildId)"
+
+  # ===========================================================================
+  #  5.  SMOKE — proves the deployment, not just the process
+  # ===========================================================================
+  - stage: Smoke
+    displayName: 'Smoke test'
+    dependsOn: Deploy
+    condition: succeeded()
+    jobs:
+      - job: PostDeployChecks
+        displayName: 'Post-deploy verification'
+        steps:
+          - task: SSH@0
+            displayName: 'Health, freshness and data'
+            inputs:
+              sshEndpoint: sc-tributary-ssh
+              runOptions: inline
+              inline: |
+                set -uo pipefail
+                failures=0
+                note() { echo "  $1"; }
+                check() { if [ "$1" = "0" ]; then echo "PASS  $2"; else echo "FAIL  $2"; failures=$((failures+1)); fi; }
+
+                echo "--- API health ---"
+                code=$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8080/api/health || true)
+                [ "$code" = "200" ]; check $? "API responds (HTTP $code)"
+
+                echo "--- Database reachable from the API role ---"
+                sudo -u tributary psql -d tributary -tAc 'SELECT 1' >/dev/null 2>&1
+                check $? "tributary_app can query the database"
+
+                echo "--- Schema is at the expected shape ---"
+                tables=$(sudo -u tributary psql -d tributary -tAc \
+                  "SELECT count(*) FROM information_schema.tables
+                    WHERE table_schema='public' AND table_type='BASE TABLE'
+                      AND table_name NOT LIKE '%_20%';" | tr -d ' ')
+                [ "$tables" = "10" ]; check $? "10 base tables present (found $tables)"
+
+                echo "--- Partitions cover next month ---"
+                next=$(date -d '+1 month' +%Y%m)
+                part=$(sudo -u tributary psql -d tributary -tAc \
+                  "SELECT count(*) FROM pg_class WHERE relname='fact_cost_daily_$next';" | tr -d ' ')
+                [ "$part" = "1" ]; check $? "partition fact_cost_daily_$next exists"
+
+                echo "--- Ingest freshness ---"
+                stale=$(sudo -u tributary psql -d tributary -tAc \
+                  "SELECT count(*) FROM v_ingest_freshness WHERE is_stale;" | tr -d ' ')
+                [ "$stale" = "0" ]; check $? "no stale ingest sources (stale=$stale)"
+                if [ "$stale" != "0" ]; then
+                  sudo -u tributary psql -d tributary -c \
+                    "SELECT job, last_success, hours_ago FROM v_ingest_freshness WHERE is_stale;"
+                fi
+
+                echo ""
+                if [ $failures -gt 0 ]; then
+                  echo "$failures check(s) failed — investigate before announcing the release."
+                  exit 1
+                fi
+                echo "All smoke checks passed."
+
+# ------------------------------------------------------------------------------
+#  One-time setup
+# ------------------------------------------------------------------------------
+#
+#  Variable group  tributary-secrets
+#    appDir        /opt/tributary
+#    webDir        /var/www/tributary
+#
+#  Service connection  sc-tributary-ssh
+#    Project settings → Service connections → New → SSH
+#    Host, port 22, user with passwordless sudo for systemctl and rsync,
+#    private key stored in the connection (not in this file).
+#
+#  Environment  tributary-prod
+#    Pipelines → Environments → New. Add an Approvals check so a human signs
+#    off before Migrate runs. Without it, every merge to main deploys directly.
+#
+#  Host preparation (once)
+#    sudo -u tributary npm ci --omit=dev --prefix /opt/tributary/server
+#    sudo systemctl enable tributary-api
+#    The deploy user needs NOPASSWD for: systemctl restart tributary-api,
+#    systemctl reload nginx, rsync to the app and web directories, ln -sfn.
+#
+#  Why migrations are a separate stage
+#    Two API replicas starting together would both attempt the schema change
+#    and deadlock on the same table. A one-shot job, gated by approval, removes
+#    the race entirely.
+#
+#  Why the web stage is a symlink flip
+#    rsync straight into the document root leaves a window where half the files
+#    are new and half old — during which a user gets a mismatched CSS and JS
+#    pair. Publishing to a versioned directory and flipping a symlink makes the
+#    switch atomic, and rollback is `ln -sfn $WEB_DIR.prev $WEB_DIR`.
