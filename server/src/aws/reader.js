@@ -3,7 +3,11 @@
 
 import { S3Client, ListObjectsV2Command, GetObjectCommand } from '@aws-sdk/client-s3';
 import { STSClient, AssumeRoleCommand, GetCallerIdentityCommand } from '@aws-sdk/client-sts';
+<<<<<<< HEAD
 import { CostExplorerClient, GetCostAndUsageCommand } from '@aws-sdk/client-ce';
+=======
+import { CostExplorerClient, GetCostAndUsageCommand } from '@aws-sdk/client-cost-explorer';
+>>>>>>> 58fa6d5 (first commit)
 import { requireEnv } from '../../secrets.js';
 
 let cached = { creds: null, exp: 0 };

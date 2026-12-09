@@ -13,6 +13,13 @@ const base = {
   idleTimeoutMillis: 30_000,
   connectionTimeoutMillis: 5_000,
   application_name: 'tributary-api',
+<<<<<<< HEAD
+=======
+  // Azure Database for PostgreSQL requires TLS. Set PGSSLMODE=require in App Service.
+  ssl: process.env.PGSSLMODE === 'require'
+    ? { rejectUnauthorized: process.env.PGSSL_REJECT_UNAUTHORIZED !== 'false' }
+    : undefined,
+>>>>>>> 58fa6d5 (first commit)
 };
 
 export const pool = new Pool({ ...base, user: process.env.PGUSER || 'tributary_app' });

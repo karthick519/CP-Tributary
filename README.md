@@ -57,7 +57,10 @@ safe to run twice. Change the four `CHANGE_ME_*` passwords and five
 ### 2. API
 
 ```bash
+<<<<<<< HEAD
 cd server
+=======
+>>>>>>> 58fa6d5 (first commit)
 npm install                  # creates package-lock.json — commit it
 cp .env.example /etc/tributary/env
 # edit: credentials, then chmod 640, chown root:tributary

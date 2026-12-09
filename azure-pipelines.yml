@@ -1,0 +1,321 @@
+# Tributary - Azure App Service CI/CD
+# One Linux App Service serves the static portal and Node.js API.
+# Required Azure DevOps setup:
+#   1. Service connection: Tributary-service-connection (Azure Resource Manager)
+#   2. Variable group: tributary-prod with TRIBUTARY_APP_NAME
+#   3. Environment: tributary-prod (optional approval check)
+#
+# App Service Configuration settings are documented after the pipeline.
+
+trigger:
+  branches:
+    include:
+      - main
+  paths:
+    include:
+      - server/**
+      - web/**
+      - sql/**
+      - azure-pipelines.yml
+
+pr:
+  branches:
+    include:
+      - main
+
+pool:
+  vmImage: ubuntu-latest
+
+variables:
+  - group: tributary-prod
+  - name: nodeVersion
+    value: '20.x'
+  - name: webAppName
+    value: '$(TRIBUTARY_APP_NAME)'
+  - name: artifactName
+    value: 'tributary-app'
+
+stages:
+  # --------------------------------------------------------------------------
+  # VALIDATE
+  # --------------------------------------------------------------------------
+  - stage: Validate
+    displayName: Validate
+    jobs:
+      - job: ValidateApp
+        displayName: Validate frontend and backend
+        steps:
+          - checkout: self
+
+          - task: NodeTool@0
+            displayName: Install Node.js
+            inputs:
+              versionSpec: '$(nodeVersion)'
+
+          - script: |
+              set -euo pipefail
+              echo "Checking backend JavaScript syntax..."
+              while IFS= read -r -d '' file; do
+                node --check "$file"
+              done < <(find server/src -type f -name '*.js' -print0)
+              echo "Backend syntax check passed."
+            displayName: Backend JavaScript syntax
+
+          - script: |
+              set -euo pipefail
+              echo "Checking frontend JavaScript syntax..."
+              while IFS= read -r -d '' file; do
+                node --check "$file"
+              done < <(find web -type f -name '*.js' -print0)
+              echo "Frontend syntax check passed."
+            displayName: Frontend JavaScript syntax
+
+          - script: |
+              set -euo pipefail
+              python3 - <<'PY'
+              from html.parser import HTMLParser
+              from pathlib import Path
+              from urllib.parse import urlsplit
+              import sys
+
+              html_file = Path("web/Tributary.html")
+              if not html_file.is_file():
+                  print("ERROR: web/Tributary.html not found")
+                  sys.exit(1)
+
+              class AssetParser(HTMLParser):
+                  def __init__(self):
+                      super().__init__()
+                      self.assets = []
+                  def handle_starttag(self, tag, attrs):
+                      attrs = dict(attrs)
+                      for key in ("href", "src"):
+                          value = attrs.get(key)
+                          if not value:
+                              continue
+                          parsed = urlsplit(value)
+                          path = parsed.path
+                          if not path or path.startswith(("/", "//")):
+                              continue
+                          if parsed.scheme or path.startswith(("data:", "mailto:")):
+                              continue
+                          if path.lower().endswith((".css", ".js", ".png", ".svg", ".jpg", ".jpeg", ".webp", ".woff", ".woff2")):
+                              self.assets.append(path)
+
+              parser = AssetParser()
+              parser.feed(html_file.read_text(encoding="utf-8"))
+              missing = []
+              for asset in sorted(set(parser.assets)):
+                  target = Path("web") / asset
+                  if not target.is_file():
+                      missing.append((asset, str(target)))
+                      print(f"MISSING: {asset} (expected {target})")
+                  else:
+                      print(f"OK: {asset}")
+
+              if missing:
+                  print(f"ERROR: {len(missing)} portal asset(s) are missing.")
+                  sys.exit(1)
+              print("All local portal asset references exist.")
+              PY
+            displayName: Portal asset references exist
+
+          - script: |
+              set -euo pipefail
+              echo "Installing dependencies from repository-root package.json..."
+              npm install --omit=dev
+              echo "Checking required AWS Cost Explorer package..."
+              node --input-type=module -e "import('@aws-sdk/client-cost-explorer').then(() => console.log('AWS Cost Explorer SDK resolved'))"
+            displayName: Install and verify backend dependencies
+
+          - script: |
+              set -euo pipefail
+              echo "Checking deployment entry point and portal..."
+              test -f server/src/index.js
+              test -f server/package.json
+              test -f web/Tributary.html
+              test -d web/assets
+              echo "Required deployment files are present."
+            displayName: Deployment structure validation
+
+  # --------------------------------------------------------------------------
+  # BUILD
+  # --------------------------------------------------------------------------
+  - stage: Build
+    displayName: Build deployment package
+    dependsOn: Validate
+    jobs:
+      - job: Package
+        displayName: Package Node.js App Service
+        steps:
+          - checkout: self
+
+          - task: NodeTool@0
+            inputs:
+              versionSpec: '$(nodeVersion)'
+            displayName: Use Node.js 20
+
+          - script: |
+              set -euo pipefail
+              ROOT="$(Build.SourcesDirectory)"
+              DROP="$(Build.ArtifactStagingDirectory)/$(artifactName)"
+
+              rm -rf "$DROP"
+              mkdir -p "$DROP/src" "$DROP/web" "$DROP/sql"
+
+              echo "Copying backend..."
+              cp -R "$ROOT/server/src/." "$DROP/src/"
+              cp "$ROOT/package.json" "$DROP/package.json"
+
+              echo "Copying frontend..."
+              cp -R "$ROOT/web/." "$DROP/web/"
+
+              echo "Copying SQL scripts..."
+              if compgen -G "$ROOT/sql/*.sql" > /dev/null; then
+                cp "$ROOT"/sql/*.sql "$DROP/sql/"
+              fi
+
+              echo "Installing production dependencies into deployment package..."
+              cd "$DROP"
+              npm install --omit=dev
+
+              echo "Creating build information..."
+              cat > "$DROP/build-info.json" <<EOF
+              {
+                "buildId": "$(Build.BuildId)",
+                "commit": "$(Build.SourceVersion)",
+                "branch": "$(Build.SourceBranchName)",
+                "builtAt": "$(date -u +%FT%TZ)"
+              }
+              EOF
+
+              echo "Checking deployment package..."
+              test -f "$DROP/src/index.js"
+              test -f "$DROP/package.json"
+              test -d "$DROP/node_modules"
+              test -f "$DROP/web/Tributary.html"
+              test -f "$DROP/web/styles.css"
+              test -f "$DROP/web/tributary-admin.css"
+
+              echo "Deployment package ready."
+              du -sh "$DROP"
+              find "$DROP" -maxdepth 2 -type f | sort | head -100
+            displayName: Assemble App Service package
+
+          - task: ArchiveFiles@2
+            displayName: Create deployment ZIP
+            inputs:
+              rootFolderOrFile: '$(Build.ArtifactStagingDirectory)/$(artifactName)'
+              includeRootFolder: false
+              archiveType: zip
+              archiveFile: '$(Build.ArtifactStagingDirectory)/$(artifactName).zip'
+              replaceExistingArchive: true
+
+          - publish: '$(Build.ArtifactStagingDirectory)/$(artifactName).zip'
+            artifact: '$(artifactName)'
+            displayName: Publish App Service ZIP
+
+  # --------------------------------------------------------------------------
+  # DEPLOY
+  # --------------------------------------------------------------------------
+  - stage: Deploy
+    displayName: Deploy to Azure App Service
+    dependsOn: Build
+    condition: and(succeeded(), eq(variables['Build.SourceBranch'], 'refs/heads/main'))
+    jobs:
+      - deployment: DeployTributary
+        displayName: Deploy Tributary
+        environment: tributary-prod
+        strategy:
+          runOnce:
+            deploy:
+              steps:
+                - download: current
+                  artifact: '$(artifactName)'
+
+                - task: AzureWebApp@1
+                  displayName: Deploy ZIP to Linux App Service
+                  inputs:
+                    azureSubscription: 'Tributary-service-connection'
+                    appType: 'webAppLinux'
+                    appName: '$(webAppName)'
+                    package: '$(Pipeline.Workspace)/$(artifactName)/$(artifactName).zip'
+                    runtimeStack: 'NODE|20-lts'
+                    startUpCommand: 'node src/index.js'
+                    deploymentMethod: 'zipDeploy'
+
+  # --------------------------------------------------------------------------
+  # SMOKE TEST
+  # --------------------------------------------------------------------------
+  - stage: Smoke
+    displayName: Post-deployment smoke test
+    dependsOn: Deploy
+    condition: succeeded()
+    jobs:
+      - job: VerifyDeployment
+        displayName: Verify portal and API
+        steps:
+          - checkout: none
+          - script: |
+              set -euo pipefail
+              HOST="https://$(webAppName).azurewebsites.net"
+
+              echo "Waiting for App Service..."
+              ready=0
+              for attempt in $(seq 1 36); do
+                code=$(curl -sS -o /tmp/health.json -w '%{http_code}' --max-time 10 "$HOST/api/health" || true)
+                if [ "$code" = "200" ]; then
+                  ready=1
+                  echo "API health endpoint returned HTTP 200."
+                  cat /tmp/health.json
+                  break
+                fi
+                echo "Attempt $attempt: API returned HTTP ${code:-000}; waiting 5 seconds..."
+                sleep 5
+              done
+              test "$ready" -eq 1
+
+              echo "Checking portal..."
+              curl -fsS "$HOST/" -o /tmp/tributary.html
+              grep -q "Sign in to Tributary" /tmp/tributary.html
+              echo "Portal HTML returned successfully."
+
+              echo "Checking portal CSS and JavaScript..."
+              python3 - <<'PY'
+              from html.parser import HTMLParser
+              from urllib.parse import urlsplit
+              import subprocess, sys
+
+              class Parser(HTMLParser):
+                  def __init__(self):
+                      super().__init__()
+                      self.paths = []
+                  def handle_starttag(self, tag, attrs):
+                      attrs = dict(attrs)
+                      for key in ("href", "src"):
+                          value = attrs.get(key)
+                          if value:
+                              p = urlsplit(value).path
+                              if p and not p.startswith("/") and p.endswith((".css", ".js")):
+                                  self.paths.append(p)
+
+              p = Parser()
+              p.feed(open("/tmp/tributary.html", encoding="utf-8").read())
+              bad = 0
+              for path in sorted(set(p.paths)):
+                  result = subprocess.run(
+                      ["curl", "-sS", "-o", "/dev/null", "-w", "%{http_code}",
+                       "--max-time", "15", "https://"+__import__("os").environ["APP_HOST"]+"/"+path],
+                      capture_output=True, text=True
+                  )
+                  code = result.stdout.strip()
+                  if code != "200":
+                      print(f"FAIL {path}: HTTP {code}")
+                      bad += 1
+                  else:
+                      print(f"OK {path}")
+              sys.exit(1 if bad else 0)
+              PY
+            displayName: Verify App Service
+            env:
+              APP_HOST: '$(webAppName).azurewebsites.net'

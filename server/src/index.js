@@ -3,12 +3,24 @@
 // in the browser is not access control.
 
 import express from 'express';
+<<<<<<< HEAD
+=======
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+>>>>>>> 58fa6d5 (first commit)
 import helmet from 'helmet';
 import compression from 'compression';
 import { createRemoteJWKSet, jwtVerify } from 'jose';
 import { query, audit, latestJob, pool } from './db.js';
 
 const app = express();
+<<<<<<< HEAD
+=======
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+// Deployment layout: /home/site/wwwroot/src/index.js and /home/site/wwwroot/web/.
+const WEB_ROOT = path.resolve(__dirname, '../web');
+>>>>>>> 58fa6d5 (first commit)
 const PORT = Number(process.env.PORT || 8080);
 const TENANT = process.env.ENTRA_TENANT_ID;
 const CLIENT = process.env.ENTRA_PORTAL_CLIENT_ID;
@@ -19,6 +31,13 @@ app.use(helmet({ contentSecurityPolicy: false }));
 app.use(compression());
 app.use(express.json({ limit: '1mb' }));
 
+<<<<<<< HEAD
+=======
+// Serve the Tributary portal and its CSS/JS/image assets from the same App Service.
+app.use(express.static(WEB_ROOT, { index: false, maxAge: '1h' }));
+app.get('/', (_req, res) => res.sendFile(path.join(WEB_ROOT, 'Tributary.html')));
+
+>>>>>>> 58fa6d5 (first commit)
 /* ---------------- auth ---------------- */
 
 let jwks = null;
@@ -31,6 +50,11 @@ function getJwks() {
 
 /** Verify the Entra ID token and resolve the caller's role and project scope. */
 async function authenticate(req, res, next) {
+<<<<<<< HEAD
+=======
+  // Public health probe; all other /api routes remain protected.
+  if (req.path === '/health') return next();
+>>>>>>> 58fa6d5 (first commit)
   try {
     if (DEV && req.headers['x-dev-user']) {
       const email = String(req.headers['x-dev-user']);
